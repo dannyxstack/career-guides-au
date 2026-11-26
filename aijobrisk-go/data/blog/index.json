@@ -1,6 +1,45 @@
 {
   "posts": [
     {
+      "slug": "from-data-entry-to-data-steward-a-realistic-ai-reskilling-path",
+      "title": "From Data Entry to Data Steward: A Realistic AI Reskilling Path",
+      "dek": "Automation is compressing routine data entry, but the same shift creates demand for people who can govern, clean and interpret data — a credible ladder for workers willing to retrain.",
+      "type": "post",
+      "published_at": "2026-12-10",
+      "updated_at": "2026-12-10",
+      "featured": false,
+      "author": "editorial",
+      "hero_image": "/static/blog/from-data-entry-to-data-steward-a-realistic-ai-reskilling-path.svg",
+      "hero_alt": "From Data Entry to Data Steward: A Realistic AI Reskilling Path",
+      "hero_credit": "",
+      "tags": [
+        "reskilling",
+        "augmentation",
+        "new-roles"
+      ],
+      "related_slugs": [
+        "data-entry-clerk",
+        "database-administrator",
+        "records-manager"
+      ],
+      "related_sectors": [
+        "admin-support",
+        "information",
+        "finance",
+        "health"
+      ],
+      "related_countries": [
+        "US",
+        "UK",
+        "DE",
+        "IN",
+        "AU"
+      ],
+      "reading_min": 5,
+      "word_count": 935,
+      "toc": "<div class=\"toc\">\n<ul>\n<li><a href=\"#the-job-at-the-coalface-is-changing-not-vanishing-overnight\">The job at the coalface is changing, not vanishing overnight</a></li>\n<li><a href=\"#what-a-data-steward-actually-does\">What a data steward actually does</a><ul>\n<li><a href=\"#the-skills-bridge\">The skills bridge</a></li>\n</ul>\n</li>\n<li><a href=\"#where-the-ai-task-exposure-angle-bites\">Where the AI task-exposure angle bites</a></li>\n<li><a href=\"#risks-and-honest-caveats\">Risks and honest caveats</a></li>\n<li><a href=\"#the-takeaway\">The takeaway</a></li>\n</ul>\n</div>\n"
+    },
+    {
       "slug": "healthcare-and-the-trades-where-ai-is-fuelling-hiring-not-cutting-it",
       "title": "Healthcare and the trades: where AI is fuelling hiring, not cutting it",
       "dek": "AI is automating paperwork faster than patient care or pipework, and that gap is quietly driving demand for hands-on roles in hospitals and on job sites.",
