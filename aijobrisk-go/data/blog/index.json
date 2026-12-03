@@ -1,6 +1,47 @@
 {
   "posts": [
     {
+      "slug": "the-mid-career-pivot-from-exposed-desk-job-to-ai-adjacent-work",
+      "title": "The Mid-Career Pivot: From Exposed Desk Job to AI-Adjacent Work",
+      "dek": "How to move from a role AI is chipping away at into one where the technology amplifies your value instead of replacing it.",
+      "type": "post",
+      "published_at": "2026-12-17",
+      "updated_at": "2026-12-17",
+      "featured": false,
+      "author": "editorial",
+      "hero_image": "/static/blog/the-mid-career-pivot-from-exposed-desk-job-to-ai-adjacent-work.svg",
+      "hero_alt": "The Mid-Career Pivot: From Exposed Desk Job to AI-Adjacent Work",
+      "hero_credit": "",
+      "tags": [
+        "reskilling",
+        "augmentation",
+        "new-roles",
+        "research"
+      ],
+      "related_slugs": [
+        "financial-analyst",
+        "registered-nurse",
+        "customer-service-representative"
+      ],
+      "related_sectors": [
+        "admin-support",
+        "finance",
+        "health",
+        "professional",
+        "information"
+      ],
+      "related_countries": [
+        "US",
+        "UK",
+        "CA",
+        "AU",
+        "DE"
+      ],
+      "reading_min": 6,
+      "word_count": 1045,
+      "toc": "<div class=\"toc\">\n<ul>\n<li><a href=\"#the-pivot-is-real-and-it-is-not-a-panic-move\">The pivot is real, and it is not a panic move</a></li>\n<li><a href=\"#what-ai-adjacent-actually-means\">What \"AI-adjacent\" actually means</a></li>\n<li><a href=\"#where-the-exposure-actually-sits\">Where the exposure actually sits</a></li>\n<li><a href=\"#three-routes-that-tend-to-work\">Three routes that tend to work</a><ul>\n<li><a href=\"#1-the-domain-plus-tools-route\">1. The domain-plus-tools route</a></li>\n<li><a href=\"#2-the-assurance-route\">2. The assurance route</a></li>\n<li><a href=\"#3-the-bridge-route\">3. The bridge route</a></li>\n</ul>\n</li>\n<li><a href=\"#plan-for-the-pivot-like-a-project\">Plan for the pivot like a project</a></li>\n<li><a href=\"#the-takeaway\">The takeaway</a></li>\n</ul>\n</div>\n"
+    },
+    {
       "slug": "from-data-entry-to-data-steward-a-realistic-ai-reskilling-path",
       "title": "From Data Entry to Data Steward: A Realistic AI Reskilling Path",
       "dek": "Automation is compressing routine data entry, but the same shift creates demand for people who can govern, clean and interpret data — a credible ladder for workers willing to retrain.",
