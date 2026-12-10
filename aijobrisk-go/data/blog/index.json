@@ -1,6 +1,47 @@
 {
   "posts": [
     {
+      "slug": "what-to-learn-if-your-role-is-highly-ai-exposed",
+      "title": "What to Learn If Your Role Is Highly AI-Exposed",
+      "dek": "A practical map of skills, habits and evidence that help people in high task-exposure jobs adapt with intent rather than panic.",
+      "type": "post",
+      "published_at": "2026-12-24",
+      "updated_at": "2026-12-24",
+      "featured": false,
+      "author": "editorial",
+      "hero_image": "/static/blog/what-to-learn-if-your-role-is-highly-ai-exposed.svg",
+      "hero_alt": "What to Learn If Your Role Is Highly AI-Exposed",
+      "hero_credit": "",
+      "tags": [
+        "reskilling",
+        "augmentation",
+        "research"
+      ],
+      "related_slugs": [
+        "financial-analyst",
+        "software-developer",
+        "administrative-assistant"
+      ],
+      "related_sectors": [
+        "information",
+        "professional",
+        "admin-support",
+        "finance",
+        "education",
+        "health"
+      ],
+      "related_countries": [
+        "US",
+        "UK",
+        "DE",
+        "CA",
+        "AU"
+      ],
+      "reading_min": 5,
+      "word_count": 978,
+      "toc": "<div class=\"toc\">\n<ul>\n<li><a href=\"#start-by-understanding-what-exposed-actually-means\">Start by understanding what \"exposed\" actually means</a></li>\n<li><a href=\"#break-your-job-into-tasks-not-titles\">Break your job into tasks, not titles</a></li>\n<li><a href=\"#learn-to-direct-and-check-the-tools\">Learn to direct and check the tools</a></li>\n<li><a href=\"#deepen-the-parts-that-are-hard-to-copy\">Deepen the parts that are hard to copy</a></li>\n<li><a href=\"#where-this-shows-up-across-occupations\">Where this shows up across occupations</a></li>\n<li><a href=\"#build-a-habit-of-evidence-not-fear\">Build a habit of evidence, not fear</a></li>\n<li><a href=\"#takeaway\">Takeaway</a></li>\n</ul>\n</div>\n"
+    },
+    {
       "slug": "the-mid-career-pivot-from-exposed-desk-job-to-ai-adjacent-work",
       "title": "The Mid-Career Pivot: From Exposed Desk Job to AI-Adjacent Work",
       "dek": "How to move from a role AI is chipping away at into one where the technology amplifies your value instead of replacing it.",
