@@ -478,9 +478,9 @@
   .risk-badge-lg.moderate { background: var(--risk-mid-bg); color: var(--risk-mid-fg); }
   .risk-badge-lg.low, .risk-badge-lg.verylow { background: var(--risk-low-bg); color: var(--risk-low-fg); }
   .risk-meter { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 40px; background: var(--bg-soft); border: 1px solid var(--line); padding: 18px 24px; border-radius: 20px; margin-bottom: 24px; }
-  .meter-visual { display: flex; align-items: center; gap: 14px; }
+  .meter-visual { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; } /* 窄屏时徽章换到下一行，不再撑出横向滚动 */
   .meter-label { font-weight: 600; font-size: 1rem; color: var(--text-strong); }
-  .meter-bar { width: 200px; height: 12px; background: var(--surface-tint); border-radius: 40px; overflow: hidden; }
+  .meter-bar { flex: 0 1 200px; min-width: 100px; height: 12px; background: var(--surface-tint); border-radius: 40px; overflow: hidden; }
   .meter-bar .fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #dc2626); border-radius: 40px; }
   .meter-num { font-weight: 700; font-size: 1.25rem; color: var(--text); }
   .meter-num small { font-size: 0.8rem; font-weight: 500; color: var(--text-muted); }
@@ -534,9 +534,11 @@
   .panel h3 i { color: var(--brand); }
   .panel-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 4px 0 8px; font-size: 0.9rem; }
   .pstat { color: var(--text-muted); } .pstat b { color: var(--text-strong); }
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .two-col { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 18px; align-items: start; }
+  .panel-stats .risk-badge { white-space: normal; max-width: 100%; } /* 移民徽章文字可能很长，允许换行 */
+  .two-col > * { min-width: 0; } /* 1fr 默认不能缩到内容最小宽度以下：长表格会把列撑出屏幕 */
   table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); font-size: 0.9rem; overflow-wrap: anywhere; }
   th { color: var(--text-muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .03em; }
   .amber { color: var(--risk-mid-fg); } .pay { font-weight: 600; }
   .green { color: var(--risk-low); }
@@ -574,14 +576,14 @@
   .faq-answer { padding: 0 0 16px; color: var(--text-body); font-size: 0.92rem; line-height: 1.7; }
   .faq-answer p { margin: 0 0 10px; }
   @media (max-width: 760px) {
-    .ai-grid, .ai-notes, .two-col { grid-template-columns: 1fr; }
+    .ai-grid, .ai-notes, .two-col { grid-template-columns: minmax(0,1fr); }
     .scores { grid-template-columns: repeat(2, 1fr); }
     .scores > div:nth-child(2) { border-right: none; }
     .scores > div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
     .tabs { top: 0; }
     .detail-section { padding: 22px 18px; border-radius: 20px; }
     .risk-badge-lg { font-size: 2rem; padding: 10px 22px; }
-    .meter-bar { width: 140px; }
+    .meter-bar { flex-basis: 140px; }
   }
 </style>
 {{- end }}
