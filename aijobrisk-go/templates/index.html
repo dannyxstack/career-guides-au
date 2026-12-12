@@ -97,6 +97,25 @@
     {{ end }}
   </div>
 
+  <!-- BROWSE ALL：站内链接入口。与 sitemap 的优先级清单同源（web.PriorityJobSlugs），
+       让爬虫从首页一跳到达每个被提交的职业页。不要改成折叠/懒加载。 -->
+  {{ if .BrowseGroups }}
+  <div class="section-header">
+    <h2>{{ .Tr "Browse occupations by category" }}</h2>
+    <div class="sub">{{ .Tr "Every occupation we track across the major English-speaking labour markets" }}</div>
+  </div>
+  <div class="browse-all">
+    {{ range .BrowseGroups }}<div class="browse-group">
+      <h3><i class="fas {{ .CatIcon }}"></i> {{ .CatName }}</h3>
+      <ul>
+        {{ range .Links }}<li><a href="{{ .Href }}">{{ .Name }}</a></li>
+        {{ end }}
+      </ul>
+    </div>
+    {{ end }}
+  </div>
+  {{ end }}
+
   <!-- FAQ -->
   <div class="faq-block">
     <h2>{{ .Tr "Common questions about AI job risk" }}</h2>
@@ -135,6 +154,15 @@
   .ac-cat { color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }
   .ac-pct { font-weight: 700; font-size: 0.82rem; min-width: 34px; text-align: right; }
   .ac-empty { padding: 12px 14px; color: var(--text-muted); font-size: 0.9rem; }
+  .browse-all { columns: 3 230px; column-gap: 30px; margin-top: 18px; }
+  .browse-group { break-inside: avoid; margin-bottom: 22px; }
+  .browse-group h3 { font-size: 0.88rem; font-weight: 700; color: var(--text-strong); margin: 0 0 8px;
+    display: flex; align-items: center; gap: 8px; }
+  .browse-group h3 i { color: var(--brand); font-size: 0.82rem; }
+  .browse-group ul { list-style: none; margin: 0; padding: 0; }
+  .browse-group li { margin: 0 0 4px; }
+  .browse-group a { color: var(--text-body); font-size: 0.85rem; line-height: 1.45; text-decoration: none; }
+  .browse-group a:hover { color: var(--brand); text-decoration: underline; }
   .hot-tags { margin-top: 26px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
   .hot-tags .tag { background: var(--surface); padding: 8px 18px; border-radius: 40px; font-size: 0.85rem; font-weight: 500;
     color: var(--text-strong); border: 1px solid var(--line); }

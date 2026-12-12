@@ -22,6 +22,14 @@ type hotVM struct {
 }
 type qaVM struct{ Q, A string }
 
+// browseLinkVM / browseGroupVM 首页底部「浏览全部职业」内链区。
+type browseLinkVM struct{ Name, Href string }
+type browseGroupVM struct {
+	CatName string
+	CatIcon string
+	Links   []browseLinkVM
+}
+
 // HomeVM 首页视图模型。
 type HomeVM struct {
 	*Ctx
@@ -33,6 +41,8 @@ type HomeVM struct {
 	MostExposed    []rankVM
 	LeastExposed   []rankVM
 	HotJobs        []hotVM
+	BrowseGroups   []browseGroupVM
+	BrowseCount    int
 	FAQ            []qaVM
 }
 
@@ -91,6 +101,7 @@ func Home(w http.ResponseWriter, ctx *Ctx) {
 		slug, cat, name string
 		exp             *float64
 		work            float64
+		anglo           float64
 	}
 	var globals []gjob
 	withExp, highExp := 0, 0
@@ -113,7 +124,7 @@ func Home(w http.ResponseWriter, ctx *Ctx) {
 		for _, o := range g.Countries {
 			work += o.WorkforceSize.V
 		}
-		globals = append(globals, gjob{slug: slug, cat: g.Rep.Category, name: data.Name(g.Rep, CL), exp: exp, work: work})
+		globals = append(globals, gjob{slug: slug, cat: g.Rep.Category, name: data.Name(g.Rep, CL), exp: exp, work: work, anglo: sitemapAngloWorkforce(g)})
 	}
 	pctHigh := 0
 	if withExp > 0 {
@@ -127,7 +138,16 @@ func Home(w http.ResponseWriter, ctx *Ctx) {
 			hotRanked = append(hotRanked, g)
 		}
 	}
-	sortStable(hotRanked, func(a, b gjob) bool { return a.work > b.work })
+	// 按英语市场就业人数排序，与 sitemap 的优先级口径一致（见 sitemapAngloCountry）。
+	// 旧的全球口径会把 field-crop-and-vegetable-grower、crop-farm-labourer 这类
+	// 英文世界无人搜索的农业工种排到首页头部，和 sitemap 推荐的页面完全对不上。
+	// 同分回退到全球人数，保证无英语市场数据的职业仍有稳定次序。
+	sortStable(hotRanked, func(a, b gjob) bool {
+		if a.anglo != b.anglo {
+			return a.anglo > b.anglo
+		}
+		return a.work > b.work
+	})
 
 	// hero 标签：每个 category 取人数最高一个，凑 6 个
 	var hotTags []tagVM
@@ -159,6 +179,34 @@ func Home(w http.ResponseWriter, ctx *Ctx) {
 			Name: g.name, CatIcon: data.CategoryIcon(g.cat), CatName: data.Tr(g.cat, CL),
 			Href: ctx.HrefJob(g.slug), Pct: pct, BarColor: barColor(pct), PctColor: pctColor(pct),
 		})
+	}
+
+	// 浏览全部职业：复用 sitemap 的同一份优先级清单（PriorityJobSlugs），让 Googlebot
+	// 从首页一跳就能到达每一个被提交的职业页。
+	//
+	// 为什么放首页而不是单独做一个索引页：日志实测首页是被抓取最频繁的页面（约 21 次/月），
+	// 而 4,359 个职业页长期停留在 GSC 的「已发现 - 尚未编入索引」——它们除了 sitemap
+	// 之外几乎没有内链入口。单开一个索引页会多一跳，而那一跳同样要抢抓取预算。
+	byCat := map[string][]browseLinkVM{}
+	var catOrder []string
+	for _, slug := range PriorityJobSlugs() {
+		g := data.JobBySlug(slug)
+		if g == nil {
+			continue
+		}
+		cat := g.Rep.Category
+		if _, seen := byCat[cat]; !seen {
+			catOrder = append(catOrder, cat) // 按优先级首次出现排序，高价值类目在前
+		}
+		byCat[cat] = append(byCat[cat], browseLinkVM{Name: data.Name(g.Rep, CL), Href: ctx.HrefJob(slug)})
+	}
+	browseGroups := make([]browseGroupVM, 0, len(catOrder))
+	browseCount := 0
+	for _, cat := range catOrder {
+		browseGroups = append(browseGroups, browseGroupVM{
+			CatName: data.Tr(cat, CL), CatIcon: data.CategoryIcon(cat), Links: byCat[cat],
+		})
+		browseCount += len(byCat[cat])
 	}
 
 	// 榜单预览（US）
@@ -200,7 +248,8 @@ func Home(w http.ResponseWriter, ctx *Ctx) {
 
 	vm := &HomeVM{
 		Ctx: ctx, HeroL1: l1, HeroL2: l2, PctHigh: pctHigh, GlobalJobs: globalJobs, CountryCount: countryCount,
-		HotTags: hotTags, MostExposed: mostExposed, LeastExposed: leastExposed, HotJobs: hotJobs, FAQ: faq,
+		HotTags: hotTags, MostExposed: mostExposed, LeastExposed: leastExposed, HotJobs: hotJobs,
+		BrowseGroups: browseGroups, BrowseCount: browseCount, FAQ: faq,
 	}
 	renderPage(w, "index.html", vm)
 }

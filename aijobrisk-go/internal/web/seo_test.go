@@ -43,17 +43,19 @@ func TestResolveJobCountryRejectsMissingCombination(t *testing.T) {
 	}
 }
 
-func TestSitemapPriorityJobUsesAggregateWorkforce(t *testing.T) {
-	below := &data.JobGroup{Countries: []*model.Occ{
-		{WorkforceSize: model.Num{Set: true, V: 4_000}},
-		{WorkforceSize: model.Num{Set: true, V: 5_999}},
+func TestSitemapAngloWorkforceCountsEnglishMarketsOnly(t *testing.T) {
+	if got := sitemapAngloWorkforce(nil); got != 0 {
+		t.Fatalf("nil group = %v, want 0", got)
+	}
+	// 全球口径会把这一条算成 9,051,000 并排进 sitemap 头部；英语口径只认 US+AU。
+	g := &data.JobGroup{Countries: []*model.Occ{
+		{Country: "US", WorkforceSize: model.Num{Set: true, V: 40_000}},
+		{Country: "AU", WorkforceSize: model.Num{Set: true, V: 11_000}},
+		{Country: "IN", WorkforceSize: model.Num{Set: true, V: 9_000_000}},
+		{Country: "UK"}, // 无就业数据，不计入
 	}}
-	atThreshold := &data.JobGroup{Countries: []*model.Occ{
-		{WorkforceSize: model.Num{Set: true, V: 4_000}},
-		{WorkforceSize: model.Num{Set: true, V: 6_000}},
-	}}
-	if sitemapPriorityJob(nil) || sitemapPriorityJob(below) || !sitemapPriorityJob(atThreshold) {
-		t.Fatal("sitemap workforce threshold is not enforced")
+	if got := sitemapAngloWorkforce(g); got != 51_000 {
+		t.Fatalf("anglo workforce = %v, want 51000", got)
 	}
 }
 
