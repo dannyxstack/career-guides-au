@@ -464,6 +464,11 @@ func Job(w http.ResponseWriter, ctx *Ctx, slug, country string) {
 		breadcrumbLD(ctx, cc, dispName),
 	)
 	vm.RelatedNews = topNews(data.BlogForSlug(slug), 4)
+	cn := ""
+	if vm.CountrySpecific {
+		cn = vm.CountryName
+	}
+	ctx.SetAskAIForJob(vm.DispName, cn)
 	renderPage(w, "job.html", vm)
 }
 

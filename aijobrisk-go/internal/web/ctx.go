@@ -36,10 +36,11 @@ type Ctx struct {
 	Bare        string // 去语言前缀的英文裸路径
 	Query       string // 原始 query（含 ? 或空）
 	JSONLD      template.JS
-	Noindex     bool   // 方案 C3：n.e.c. 兜底桶页面 noindex,follow
-	EnglishOnly bool   // blog 等仅英文板块：不发多语 hreflang（其余语言前缀 301 回英文）
-	OGType      string // og:type（默认 website；文章页设 article）
-	OGImage     string // og:image 绝对 URL（空则不发）
+	Noindex     bool        // 方案 C3：n.e.c. 兜底桶页面 noindex,follow
+	EnglishOnly bool        // blog 等仅英文板块：不发多语 hreflang（其余语言前缀 301 回英文）
+	OGType      string      // og:type（默认 website；文章页设 article）
+	OGImage     string      // og:image 绝对 URL（空则不发）
+	AskAIInline *AskAIBlock // 页面正文内的 Ask AI 块（职业页）；设置后页脚不再重复显示
 }
 
 // OGTypeOr og:type，默认 website。

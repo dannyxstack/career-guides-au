@@ -157,6 +157,10 @@ FLAT = [
     "Questions, corrections or partnership enquiries? Email us and we'll get back to you.",
     "Found an error in our data? Tell us which page and what looks wrong — it helps us fix it faster.",
     "Email",
+    # Ask AI 按钮（templates/_ask_ai.html；internal/web/askai.go）
+    "Ask AI about AI Job Risk",
+    "Ask AI about this occupation",
+    "Opens your AI assistant with a prompt that points it to this page's data.",
 ]
 
 
@@ -221,6 +225,18 @@ _CONTACT = {
         "Email": "邮箱",
     },
 }
+_CONTACT_ASKAI = {
+    "es": {"Ask AI about AI Job Risk": "Pregunta a una IA sobre AI Job Risk", "Ask AI about this occupation": "Pregunta a una IA sobre esta ocupación",
+           "Opens your AI assistant with a prompt that points it to this page's data.": "Abre tu asistente de IA con una instrucción que lo dirige a los datos de esta página."},
+    "fr": {"Ask AI about AI Job Risk": "Interroger une IA sur AI Job Risk", "Ask AI about this occupation": "Interroger une IA sur ce métier",
+           "Opens your AI assistant with a prompt that points it to this page's data.": "Ouvre votre assistant IA avec une consigne qui le renvoie aux données de cette page."},
+    "ja": {"Ask AI about AI Job Risk": "AI Job Risk について AI に聞く", "Ask AI about this occupation": "この職業について AI に聞く",
+           "Opens your AI assistant with a prompt that points it to this page's data.": "このページのデータを参照するよう指示した状態で AI アシスタントを開きます。"},
+    "zh-CN": {"Ask AI about AI Job Risk": "问 AI：AI Job Risk 是什么", "Ask AI about this occupation": "就这个职业问 AI",
+              "Opens your AI assistant with a prompt that points it to this page's data.": "打开你的 AI 助手，并预填好提示词，让它以本页数据为依据回答。"},
+}
+for _loc, _m in _CONTACT_ASKAI.items():
+    MANUAL.setdefault(_loc, {}).update(_m)
 for _loc, _m in _CONTACT.items():
     MANUAL.setdefault(_loc, {}).update(_m)
 

@@ -213,6 +213,17 @@ h1, h2, h3 { color: var(--text-strong); }
 .bl-source { font-size: 0.9rem; color: var(--text-muted); border-top: 1px solid var(--line); padding-top: 14px; margin-top: 24px; }
 .bl-related { border: 1px solid var(--line); border-radius: 16px; padding: 18px; background: var(--surface); position: sticky; top: 20px; }
 .bl-related h2 { font-size: 1rem; margin: 0 0 12px; }
+/* Ask AI（页脚 + 职业页 FAQ 之后）：图标 + 名称的小胶囊，手机上自动换行 */
+.ask-ai { margin: 26px 0 22px; }
+.site-footer .ask-ai { margin-top: 0; }
+.site-footer .ask-ai { padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.ask-ai-h { margin: 0 0 4px; font-weight: 600; color: var(--text-strong); font-size: .95rem; }
+.ask-ai-hint { margin: 0 0 10px; font-size: .84rem; color: var(--text-muted); }
+.ask-ai-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ask-ai-link { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 10px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--surface); color: var(--text-body); font-size: .85rem; font-weight: 500; line-height: 1; }
+.ask-ai-link:hover { border-color: var(--brand); color: var(--brand); }
+.ask-ai-link svg { flex: none; }
 .bl-subscribe { margin: 32px 0 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); line-height: 1.6; }
 .bl-subscribe a { font-weight: 600; white-space: nowrap; }
 .bl-subcta { margin: -8px 0 18px; }

@@ -1,0 +1,12 @@
+{{ define "ask_ai" -}}
+<div class="ask-ai" data-section="ask-ai">
+  <p class="ask-ai-h">{{ .Heading }}</p>
+  {{ if .Hint }}<p class="ask-ai-hint">{{ .Hint }}</p>{{ end }}
+  <div class="ask-ai-list">
+    {{ range .Links }}<a class="ask-ai-link" href="{{ .Href }}" target="_blank" rel="noopener noreferrer nofollow"
+       data-provider="{{ .Key }}" aria-label="Ask {{ .Name }} (opens in a new tab)"><svg width="18" height="18" viewBox="0 0 24 24"
+       fill="currentColor" fill-rule="evenodd" aria-hidden="true" focusable="false">{{ .Icon }}</svg><span>{{ .Name }}</span></a>
+    {{ end }}
+  </div>
+</div>
+{{- end }}

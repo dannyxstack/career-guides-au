@@ -340,6 +340,8 @@
       <div class="faq-answer"><p>{{ .A }}</p></div></details>
     {{ end }}
 
+    {{ with .AskAIInline }}{{ template "ask_ai" . }}{{ end }}
+
     <h3><i class="fas fa-database"></i> {{ .Tr "Data sources" }}</h3>
     <p class="card muted note">{{ .SourcesBody }} · {{ .Tr "Last updated" }}: {{ .DataUpdated }}</p>
   </section>

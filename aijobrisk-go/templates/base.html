@@ -71,6 +71,7 @@
     <main class="site-main">{{ template "content" . }}</main>
 
     <footer class="site-footer">
+      {{ with .AskAIFooter }}<div class="container">{{ template "ask_ai" . }}</div>{{ end }}
       <div class="container foot-inner">
         <span>© 2026 {{ .SiteName }} — {{ .Tr "evidence-led AI job-risk analysis. Estimates only; always check official sources." }}</span>
         <span class="footer-links">
