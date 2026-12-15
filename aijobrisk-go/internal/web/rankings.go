@@ -229,6 +229,7 @@ func Rankings(w http.ResponseWriter, ctx *Ctx, segs []string) {
 		}
 		ctx.Title = data.Tr("AI job risk rankings", CL) + " — " + vm.CountryName + " (2026) | AI Job Risk"
 		ctx.Description = data.Tr("Compare AI exposure, salary, workforce, demand and human resilience across occupations in", CL) + " " + vm.CountryName + "."
+		ctx.SetAskAITopic("rankings", pageSubject(ctx))
 		renderPage(w, "rankings.html", vm)
 		return
 	}
@@ -396,6 +397,7 @@ func Rankings(w http.ResponseWriter, ctx *Ctx, segs []string) {
 		data.Tr("Ranked by generative-AI exposure from ILO research; figures are indicative estimates.", CL)
 	// 结构化数据：FAQPage（问句命中关键词）+ 面包屑。
 	ctx.JSONLD = jsonLD(faqPageLD(qaToFAQ(vm.FAQ)), breadcrumbLD(ctx, cc, headline))
+	ctx.SetAskAITopic("rankings", pageSubject(ctx))
 	renderPage(w, "rankings.html", vm)
 }
 

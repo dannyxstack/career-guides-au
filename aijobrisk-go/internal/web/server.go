@@ -96,6 +96,11 @@ func Router(site string) http.Handler {
 				About(w, ctx)
 				return
 			}
+		case "ai-proof-jobs-chart":
+			if len(seg) == 1 {
+				AIProofChart(w, r, ctx)
+				return
+			}
 		case "contact":
 			if len(seg) == 1 {
 				Contact(w, ctx)

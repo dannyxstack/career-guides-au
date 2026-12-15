@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"html/template"
 	"net/url"
 	"strings"
@@ -27,10 +28,28 @@ type AskAILink struct {
 	Icon            template.HTML
 }
 
-// AskAIBlock 一组 Ask AI 按钮。
+// AskAIBlock 一组 Ask AI 按钮。Intents 非空时显示一排问题选项（纯 CSS 单选切换，
+// 无 JS 时固定第一项），每个选项对应一组按钮；此时 Links 不用。
 type AskAIBlock struct {
 	Heading, Hint string
 	Links         []AskAILink
+	Intents       []AskAIIntent
+}
+
+// AskAIIntent 同一页面上的一种问法。
+type AskAIIntent struct {
+	Key, Label string
+	Links      []AskAILink
+}
+
+// JobAskFacts 写进职业页提示词的关键数据（英文）。助手打不开链接时（部分免费版、未开联网）
+// 也能据此回答，而不是凭常识给出与本页矛盾的数字。
+type JobAskFacts struct {
+	Score          string // 如 "64% AI risk score (2030)" 或 "AI exposure 64/100"
+	Salary         string // 如 "$148,100 average salary"
+	Replaced, Moat []string
+	Skills         []string
+	Adjacent       []adjVM // 名称 + 站内链接
 }
 
 // askAIProviders 顺序即展示顺序。各家的预填参数形式取自其公开的分享/搜索链接；
@@ -69,10 +88,14 @@ func (c *Ctx) askAILinks(prompt string) []AskAILink {
 // llmsTxtURL 提示词里给 AI 的补充上下文。
 func (c *Ctx) llmsTxtURL() string { return strings.TrimRight(c.Site, "/") + "/llms.txt" }
 
-// AskAIFooter 页脚的全站通用块；页面已有内嵌块（职业页）时返回 nil，不重复显示。
+// AskAIFooter 页脚块：页面设置了主题（SetAskAITopic）就问本页，否则问整个网站。
+// 页面已有内嵌块（职业页、四象限图页）时返回 nil，不重复显示。
 func (c *Ctx) AskAIFooter() *AskAIBlock {
 	if c.AskAIInline != nil {
 		return nil
+	}
+	if c.AskAITopic != nil {
+		return c.AskAITopic
 	}
 	site := strings.TrimRight(c.Site, "/") + "/"
 	prompt := "Visit " + site + " and read its publicly available content.\n\n" +
@@ -87,23 +110,132 @@ func (c *Ctx) AskAIFooter() *AskAIBlock {
 	}
 }
 
-// SetAskAIForJob 职业页：在 FAQ 之后放一组以本职业为题的按钮，页脚通用块随之隐藏。
-func (c *Ctx) SetAskAIForJob(dispName, countryName string) {
+// askAITopics 各类页面的页脚问题；%s 为页面主题（行业名、两个职业、文章标题、国家……）。
+var askAITopics = map[string]string{
+	"industry": "How exposed is %s to AI? Using this page, explain the exposure level, which occupations in it are most and least exposed, typical salaries, and what people working in it should watch for.",
+	"compare":  "Compare %s. Using this page, explain how their AI exposure, the tasks most at risk, salaries and outlook differ, and which is the safer choice for the next five years and why.",
+	"blog":     "Summarise the article \"%s\" in plain language, then explain how its findings could apply to someone's own job and which practical steps it suggests.",
+	"riskmap":  "Using this page, explain how exposed jobs in %s are to AI, which occupations face the highest and lowest exposure, and how it compares with other countries.",
+	"rankings": "Using this ranking (%s), explain how to read it, which jobs are most and least exposed to AI, the limits of the scores, and how to use it when choosing a career.",
+	"outlook":  "Using this page (%s), explain which jobs are growing or shrinking, how AI exposure relates to that outlook, and what it means for career choices.",
+	"jobloss":  "Using this page (%s), explain the estimate of how many jobs AI could replace by 2030, how it was calculated, how uncertain it is, and which occupations drive it.",
+	"layoffs":  "Using this page (%s), summarise who is cutting jobs right now, how many recent layoffs are explicitly linked to AI or automation, which industries are most affected, and what it means for workers. Treat news reports and US WARN notices as separate sources and do not add them together.",
+}
+
+// SetAskAITopic 页脚的 Ask AI 改为问本页（kind 见 askAITopics）。未知 kind 忽略，保持全站通用块。
+func (c *Ctx) SetAskAITopic(kind, subject string) {
+	q, ok := askAITopics[kind]
+	if !ok {
+		return
+	}
+	prompt := "Visit " + c.CanonicalURL() + " and read the page.\n\n" + fmt.Sprintf(q, subject) + "\n\n" +
+		"Quote the page's numbers and link to it. They are research-based estimates and reported data, not predictions: " +
+		"say so, and do not invent figures that are not on the page.\n\n" +
+		"For how the scores are calculated, also read:\n" +
+		strings.TrimRight(c.Site, "/") + c.WithL("/methodology") + "\n" + c.llmsTxtURL()
+	c.AskAITopic = &AskAIBlock{
+		Heading: c.Tr("Ask AI about this page"),
+		Hint:    c.Tr("Opens your AI assistant with a prompt that points it to this page's data."),
+		Links:   c.askAILinks(prompt),
+	}
+}
+
+// factsText 职业页关键数据段落；每类最多 3 条，控制提示词长度（部分助手会截断过长的 URL）。
+func (f JobAskFacts) text(withSkills bool) string {
+	var b strings.Builder
+	line := func(label string, xs []string) {
+		if len(xs) == 0 {
+			return
+		}
+		if len(xs) > 3 {
+			xs = xs[:3]
+		}
+		short := make([]string, len(xs))
+		for i, x := range xs {
+			if r := []rune(x); len(r) > 90 {
+				x = strings.TrimSpace(string(r[:87])) + "..."
+			}
+			short[i] = x
+		}
+		b.WriteString("- " + label + ": " + strings.Join(short, "; ") + "\n")
+	}
+	if f.Score != "" {
+		b.WriteString("- " + f.Score + "\n")
+	}
+	if f.Salary != "" {
+		b.WriteString("- " + f.Salary + "\n")
+	}
+	line("Tasks AI will take over", f.Replaced)
+	line("Human moat (hard for AI)", f.Moat)
+	if withSkills {
+		line("Skills to build", f.Skills)
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	return "Key figures from the page (use them if you cannot open it):\n" + b.String() + "\n"
+}
+
+// SetAskAIForJob 职业页：在 FAQ 之后放一组以本职业为题的按钮（3 种问法），页脚通用块随之隐藏。
+func (c *Ctx) SetAskAIForJob(dispName, countryName string, f JobAskFacts) {
 	subject := dispName
 	if countryName != "" {
 		subject += " in " + countryName
 	}
-	prompt := "Visit " + c.CanonicalURL() + " and read the page.\n\n" +
-		"Will AI replace " + subject + "? Using the figures on this page, explain the AI exposure score and what it means, " +
-		"which tasks are most exposed and which are protected (the human moat), the salary and job outlook shown, " +
-		"and practical steps someone in this occupation can take to stay employable.\n\n" +
-		"Quote the page's numbers and link to it. These are research-based estimates, not predictions: say so, " +
+	head := "Visit " + c.CanonicalURL() + " and read the page.\n\n"
+	tail := "\nQuote the page's numbers and link to it. These are research-based estimates, not predictions: say so, " +
 		"and do not invent figures that are not on the page.\n\n" +
 		"For how the scores are calculated, also read:\n" +
 		strings.TrimRight(c.Site, "/") + c.WithL("/methodology") + "\n" + c.llmsTxtURL()
+	facts, factsLearn := f.text(false), f.text(true)
+
+	intents := []AskAIIntent{{
+		Key: "replace", Label: c.Tr("Will AI replace this job?"),
+		Links: c.askAILinks(head + facts + "Will AI replace " + subject + "? Using the figures on this page, explain the AI exposure score and what it means, " +
+			"which tasks are most exposed and which are protected (the human moat), the salary and job outlook shown, " +
+			"and practical steps someone in this occupation can take to stay employable.\n" + tail),
+	}, {
+		Key: "learn", Label: c.Tr("What should I learn?"),
+		Links: c.askAILinks(head + factsLearn + "My occupation: " + subject + ". Based on the protected tasks and skills on this page, give me a realistic " +
+			"6-month learning plan: what to learn first, how to practise it at work, and how to show it to an employer. " +
+			"Prioritise what makes me harder to replace, not generic AI courses.\n" + tail),
+	}}
+	if len(f.Adjacent) > 0 {
+		var adj []string
+		for i, a := range f.Adjacent {
+			if i == 4 {
+				break
+			}
+			adj = append(adj, a.Name+" ("+strings.TrimRight(c.Site, "/")+a.Href+")")
+		}
+		intents = append(intents, AskAIIntent{
+			Key: "switch", Label: c.Tr("Safer jobs nearby"),
+			Links: c.askAILinks(head + facts + "My occupation: " + subject + ". I want a move that uses my experience but is less exposed to AI. " +
+				"Read the related occupations on this site and compare their AI exposure, pay and outlook with mine, " +
+				"then say which move looks most realistic and what it would take:\n- " + strings.Join(adj, "\n- ") + "\n" + tail),
+		})
+	}
 	c.AskAIInline = &AskAIBlock{
 		Heading: c.Tr("Ask AI about this occupation"),
 		Hint:    c.Tr("Opens your AI assistant with a prompt that points it to this page's data."),
-		Links:   c.askAILinks(prompt),
+		Intents: intents,
 	}
+}
+
+// SetAskAI 页面正文内的通用 Ask AI 块（如四象限图页）；页脚通用块随之隐藏。
+func (c *Ctx) SetAskAI(heading, prompt string) {
+	c.AskAIInline = &AskAIBlock{
+		Heading: heading,
+		Hint:    c.Tr("Opens your AI assistant with a prompt that points it to this page's data."),
+		Links:   c.askAILinks(prompt + "\n\nFor how the scores are calculated, also read:\n" + c.llmsTxtURL()),
+	}
+}
+
+// pageSubject 页面标题去掉「 | 站名」后缀，作为 Ask AI 问题里的主题。
+func pageSubject(c *Ctx) string {
+	s := c.Title
+	if i := strings.LastIndex(s, " | "); i > 0 {
+		s = s[:i]
+	}
+	return s
 }

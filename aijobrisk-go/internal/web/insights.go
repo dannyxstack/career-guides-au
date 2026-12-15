@@ -27,6 +27,13 @@ func Insights(w http.ResponseWriter, ctx *Ctx) {
 		Ctx: ctx,
 		Cards: []insightCard{
 			{
+				Title:  data.Tr("AI-proof jobs chart", ctx.CL),
+				Desc:   data.Tr("Every occupation plotted by AI exposure and salary: find which jobs are well paid and least exposed, and where yours sits.", ctx.CL),
+				Href:   ctx.WithL(qdPath),
+				Icon:   "fa-border-all",
+				Accent: "low",
+			},
+			{
 				Title:  "Layoff tracker",
 				Desc:   "Who is cutting jobs right now: company layoffs in the news and official US WARN notices, updated daily, with AI-linked cuts flagged.",
 				Href:   "/layoffs", // 仅英文板块：不加语言前缀

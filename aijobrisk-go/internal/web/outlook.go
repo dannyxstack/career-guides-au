@@ -139,6 +139,7 @@ func OutlookHub(w http.ResponseWriter, ctx *Ctx) {
 	if len(links) > 0 {
 		defCC = links[0].CC
 	}
+	ctx.SetAskAITopic("outlook", pageSubject(ctx))
 	renderPage(w, "outlook_hub.html", &OutlookHubVM{
 		Ctx: ctx, NCountries: len(ccs), Sources: sources, Countries: links,
 		TopGrow: toRows(grow, 15), TopDecline: toRows(decline, 15),

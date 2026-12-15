@@ -10,7 +10,17 @@ import (
 )
 
 var funcMap = template.FuncMap{
-	"comma":    commaAny,
+	"comma": commaAny,
+	// dict 给子模板传多个参数：(dict "K1" v1 "K2" v2)。
+	"dict": func(kv ...any) map[string]any {
+		m := make(map[string]any, len(kv)/2)
+		for i := 0; i+1 < len(kv); i += 2 {
+			if k, ok := kv[i].(string); ok {
+				m[k] = kv[i+1]
+			}
+		}
+		return m
+	},
 	"safeHTML": func(s string) template.HTML { return template.HTML(s) },
 	"safeCSS":  func(s string) template.CSS { return template.CSS(s) },
 	"attr":     func(s string) template.HTMLAttr { return template.HTMLAttr(s) },

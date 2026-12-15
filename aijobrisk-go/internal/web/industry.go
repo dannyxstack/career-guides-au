@@ -109,6 +109,7 @@ func Industry(w http.ResponseWriter, ctx *Ctx, sector, country string) {
 	ctx.Title = secName + " " + data.Tr("jobs in", CL) + " " + vm.CountryName + " — " + data.Tr("AI exposure & salary", CL) + " | AI Job Risk"
 	ctx.Description = data.Tr("Compare AI exposure, salary and workforce for", CL) + " " + secName + " " + data.Tr("occupations in", CL) + " " + vm.CountryName + "."
 	vm.RelatedNews = topNews(data.BlogForSector(sec.ID), 4)
+	ctx.SetAskAITopic("industry", "the "+secName+" industry in "+vm.CountryName)
 	renderPage(w, "industry.html", vm)
 }
 

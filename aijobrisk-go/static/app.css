@@ -224,6 +224,20 @@ h1, h2, h3 { color: var(--text-strong); }
   border-radius: 999px; background: var(--surface); color: var(--text-body); font-size: .85rem; font-weight: 500; line-height: 1; }
 .ask-ai-link:hover { border-color: var(--brand); color: var(--brand); }
 .ask-ai-link svg { flex: none; }
+.ask-ai-intents { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+.ask-ai-r { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.ask-ai-chip { cursor: pointer; padding: 5px 12px; border-radius: 999px; font-size: .85rem; border: 1px solid var(--line);
+  color: var(--text-muted); background: transparent; user-select: none; }
+.ask-ai-chip:hover { border-color: var(--brand); color: var(--brand); }
+.ask-ai-r:checked + .ask-ai-chip { background: var(--brand); border-color: var(--brand); color: #fff; }
+.ask-ai-r:focus-visible + .ask-ai-chip { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* 只显示选中问法的那组按钮；不支持 :has 的浏览器只会应用第一条，固定显示第一组 */
+.ask-ai-list[data-intent] { display: none; }
+.ask-ai-intents + .ask-ai-list { display: flex; }
+.ask-ai:has(.ask-ai-r:checked) .ask-ai-list[data-intent] { display: none; }
+.ask-ai:has(#ask-ai-replace:checked) .ask-ai-list[data-intent="replace"],
+.ask-ai:has(#ask-ai-learn:checked) .ask-ai-list[data-intent="learn"],
+.ask-ai:has(#ask-ai-switch:checked) .ask-ai-list[data-intent="switch"] { display: flex; }
 .bl-subscribe { margin: 32px 0 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); line-height: 1.6; }
 .bl-subscribe a { font-weight: 600; white-space: nowrap; }
 .bl-subcta { margin: -8px 0 18px; }

@@ -68,7 +68,7 @@ func pageURLs() []sitemapURL {
 		{"/search", DataUpdated}, {"/compare", DataUpdated}, {"/industries", countrySEOUpdated},
 		{"/rankings", countrySEOUpdated}, {"/job-risk-map", DataUpdated},
 		{"/insights", ""}, {"/ai-job-loss-2030", DataUpdated},
-		{"/career-outlook", DataUpdated}, {"/layoffs", layoffsLastmod()}, {"/data", DataUpdated}, {"/contact", ""},
+		{"/career-outlook", DataUpdated}, {"/layoffs", layoffsLastmod()}, {"/data", DataUpdated}, {"/contact", ""}, {qdPath, DataUpdated},
 	}
 	// /ai-job-loss-2030/{cc} 与 /career-outlook/{cc} 已并入各自 hub（客户端 #CC 切换），
 	// 旧 URL 301 到锚点，不再进 sitemap。

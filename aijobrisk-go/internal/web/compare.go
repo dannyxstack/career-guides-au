@@ -310,6 +310,7 @@ func ComparePair(w http.ResponseWriter, ctx *Ctx, pair string) {
 	ctx.Active = "compare"
 	ctx.Title = na + " " + data.Tr("vs", CL) + " " + nb + ": " + data.Tr("AI risk comparison", CL) + " | AI Job Risk"
 	ctx.Description = data.Tr("Compare", CL) + " " + na + " " + data.Tr("and", CL) + " " + nb + ": " + data.Tr("AI task exposure, the tasks AI takes over and augments, the human moat, salary, education and demand.", CL)
+	ctx.SetAskAITopic("compare", na+" and "+nb)
 	renderPage(w, "compare_pair.html", vm)
 }
 

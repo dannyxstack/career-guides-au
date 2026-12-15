@@ -1,0 +1,234 @@
+{{ define "content" -}}
+<div class="container qd-wrap" data-section="ai-proof-chart">
+  <header class="qd-head">
+    <h1>{{ .Tr "Where does your job sit?" }}</h1>
+    <p class="qd-lead">{{ .Lead }}</p>
+  </header>
+
+  <div class="qd-figs" data-section="ai-proof-quadrant-shares">
+    {{ range .Quads }}<div class="qd-fig {{ .Key }}"><b>{{ .SharePct }}%</b><span>{{ $.Tr "of workers" }} · {{ .Name }}<br>{{ .NOccs }} {{ $.Tr "occupations" }}</span></div>
+    {{ end }}
+  </div>
+
+  <div class="qd-tools">
+    <label class="qd-field"><span>{{ .Tr "Country" }}</span>
+      <select id="qd-cc" onchange="if(this.value)location.href=this.value">
+        {{ range .Countries }}<option value="{{ .Href }}"{{ if .On }} selected{{ end }}>{{ .Name }}</option>{{ end }}
+      </select>
+    </label>
+    <label class="qd-field qd-find"><span>{{ .Tr "Find your job" }}</span>
+      <input id="qd-q" list="qd-jobs" autocomplete="off" placeholder="{{ .Tr "e.g. nurse, accountant, electrician" }}" />
+    </label>
+    <datalist id="qd-jobs"></datalist>
+  </div>
+
+  <div class="qd-box" id="qd-box">
+    <svg id="qd-chart" role="img" aria-label="{{ .Tr "Where does your job sit?" }}"></svg>
+    <div class="qd-tip" id="qd-tip" hidden></div>
+    <noscript><p class="muted">{{ .Tr "The chart needs JavaScript. The four lists below show the same occupations." }}</p></noscript>
+  </div>
+  <p class="qd-note">{{ .Note }}</p>
+
+  {{ with index .FAQ 0 }}<aside class="qd-why" data-section="ai-proof-why-professionals">
+    <h2>{{ .Q }}</h2>
+    <p>{{ .A }}</p>
+  </aside>{{ end }}
+
+  <section class="qd-quads" data-section="ai-proof-quadrants">
+    <h2>{{ .Tr "The four quadrants" }}</h2>
+    <div class="qd-qgrid">
+      {{ range .Quads }}<div class="qd-qcard {{ .Key }}" data-section="ai-proof-quadrant-{{ .Key }}">
+        <h3>{{ .Name }} <small>{{ .SharePct }}% {{ $.Tr "of workers" }}</small></h3>
+        <p>{{ .Desc }}</p>
+        <ul>{{ range .Jobs }}<li><a href="{{ .Href }}">{{ .Name }}<small>{{ .Pay }}</small></a></li>{{ end }}</ul>
+      </div>{{ end }}
+    </div>
+  </section>
+
+  <section class="qd-faq" data-section="ai-proof-faq">
+    <h2>{{ .Tr "FAQ" }}</h2>
+    {{ range $i, $f := .FAQ }}{{ if $i }}<details class="faq-item"><summary>{{ $f.Q }}<i class="fas fa-chevron-down"></i></summary><div class="faq-answer"><p>{{ $f.A }}</p></div></details>{{ end }}{{ end }}
+  </section>
+
+  {{ with .AskAIInline }}{{ template "ask_ai" . }}{{ end }}
+
+  <p class="qd-src muted">{{ .Tr "AI exposure: percentile of generative-AI task exposure, from ILO Working Paper 140 and Eloundou et al. (OpenAI), mapped to national occupation codes. Salary and employment: official national statistics." }}
+    <a href="{{ .HrefMethodology }}">{{ .Tr "Methodology" }}</a></p>
+</div>
+
+<script type="application/json" id="qd-data">{{ .DataJSON }}</script>
+<script type="application/json" id="qd-text">{{ .TextJSON }}</script>
+<script>
+(function () {
+  var ROWS = JSON.parse(document.getElementById('qd-data').textContent || '[]');
+  var T = JSON.parse(document.getElementById('qd-text').textContent || '{}');
+  var svg = document.getElementById('qd-chart'), tip = document.getElementById('qd-tip'), box = document.getElementById('qd-box');
+  if (!ROWS.length || !svg) return;
+  var COL = { safe: 'var(--qd-safe)', shift: 'var(--qd-shift)', low: 'var(--qd-low)', risk: 'var(--qd-risk)' };
+  var TINT = { safe: 'var(--qd-tint-safe)', shift: 'var(--qd-tint-shift)', low: 'var(--qd-tint-low)', risk: 'var(--qd-tint-risk)' };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var short = function (v) { return v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : String(Math.round(v)); };
+  var money = function (v) { return T.sym + Math.round(v).toLocaleString('en-US'); };
+  var href = function (r) { return T.jobBase + encodeURIComponent(r.s) + '/' + T.cc; };
+  var ymin = Infinity, ymax = 0;
+  ROWS.forEach(function (r) { if (r.y < ymin) ymin = r.y; if (r.y > ymax) ymax = r.y; });
+  var y0 = Math.log(ymin * 0.9), y1 = Math.log(ymax * 1.1);
+  // 1-2-5 刻度
+  var ticks = [];
+  for (var e = Math.floor(Math.log10(ymin)); e <= Math.ceil(Math.log10(ymax)); e++) [1, 2, 5].forEach(function (m) {
+    var v = m * Math.pow(10, e); if (v >= ymin * 0.9 && v <= ymax * 1.1) ticks.push(v);
+  });
+  if (ticks.length > 7) ticks = ticks.filter(function (v, i) { return i % 2 === 0; });
+  var sel = null, geo = null;
+  var ctx2 = document.createElement('canvas').getContext('2d');
+
+  function draw() {
+    var W = Math.max(300, Math.floor(box.clientWidth - 16)), narrow = W < 640;
+    var H = Math.round(Math.min(760, Math.max(440, W * (narrow ? 1.15 : 0.62))));
+    var m = { l: narrow ? 44 : 62, r: 12, t: 28, b: narrow ? 46 : 52 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+    var X = function (v) { return m.l + v / 100 * pw; }, Y = function (v) { return m.t + (1 - (Math.log(v) - y0) / (y1 - y0)) * ph; };
+    var fs = narrow ? 11 : 12.5, g = '';
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W); svg.setAttribute('height', H);
+    var mx = X(50), my = Y(T.median);
+    g += '<rect x="' + m.l + '" y="' + m.t + '" width="' + (mx - m.l) + '" height="' + (my - m.t) + '" fill="' + TINT.safe + '"/>';
+    g += '<rect x="' + mx + '" y="' + m.t + '" width="' + (m.l + pw - mx) + '" height="' + (my - m.t) + '" fill="' + TINT.shift + '"/>';
+    g += '<rect x="' + m.l + '" y="' + my + '" width="' + (mx - m.l) + '" height="' + (m.t + ph - my) + '" fill="' + TINT.low + '"/>';
+    g += '<rect x="' + mx + '" y="' + my + '" width="' + (m.l + pw - mx) + '" height="' + (m.t + ph - my) + '" fill="' + TINT.risk + '"/>';
+    ticks.forEach(function (v) { var yy = Y(v);
+      g += '<line x1="' + m.l + '" x2="' + (m.l + pw) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--line)" opacity=".7"/>' +
+        '<text x="' + (m.l - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="' + fs + '" fill="var(--text-muted)">' + esc(T.axisSym) + short(v) + '</text>'; });
+    [0, 25, 50, 75, 100].forEach(function (v) { g += '<text x="' + X(v) + '" y="' + (m.t + ph + 16) + '" text-anchor="middle" font-size="' + fs + '" fill="var(--text-muted)">' + v + '</text>'; });
+    g += '<text x="' + m.l + '" y="' + (H - 8) + '" font-size="' + fs + '" fill="var(--text-muted)">' + esc(T.xl) + '</text>';
+    g += '<text x="' + (m.l + pw) + '" y="' + (H - 8) + '" text-anchor="end" font-size="' + fs + '" fill="var(--text-muted)">' + esc(T.xr) + '</text>';
+    g += '<text x="' + (m.l + pw / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="' + fs + '" font-weight="600" fill="var(--text-body)">' + esc(T.x) + '</text>';
+    g += '<text x="8" y="' + (m.t - 10) + '" font-size="' + fs + '" font-weight="600" fill="var(--text-body)">' + esc(T.y) + '</text>';
+    g += '<line x1="' + mx + '" x2="' + mx + '" y1="' + m.t + '" y2="' + (m.t + ph) + '" stroke="var(--text-muted)" stroke-dasharray="4 4"/>';
+    g += '<line x1="' + m.l + '" x2="' + (m.l + pw) + '" y1="' + my + '" y2="' + my + '" stroke="var(--text-muted)" stroke-dasharray="4 4"/>';
+    var cfs = narrow ? 12 : 14.5, cp = 8;
+    var corner = function (q, x, y, a) { return '<text x="' + x + '" y="' + y + '" text-anchor="' + a + '" font-size="' + cfs + '" font-weight="700" fill="' + COL[q] + '">' + esc(T.q[q]) + '</text>'; };
+    g += corner('safe', m.l + cp, m.t + cfs + cp, 'start') + corner('shift', m.l + pw - cp, m.t + cfs + cp, 'end') +
+      corner('low', m.l + cp, m.t + ph - cp, 'start') + corner('risk', m.l + pw - cp, m.t + ph - cp, 'end');
+    ROWS.forEach(function (r) { if (!r.l) g += '<circle class="qd-pt" data-s="' + esc(r.s) + '" cx="' + X(r.x).toFixed(1) + '" cy="' + Y(r.y).toFixed(1) + '" r="' + (narrow ? 2.4 : 2.8) + '" fill="' + COL[r.q] + '" opacity=".28"/>'; });
+    var cw = narrow ? 130 : 200;
+    var placed = [[m.l, m.t, m.l + cw, m.t + cfs + cp + 4], [m.l + pw - cw, m.t, m.l + pw, m.t + cfs + cp + 4],
+      [m.l, m.t + ph - cfs - cp - 4, m.l + cw, m.t + ph], [m.l + pw - cw, m.t + ph - cfs - cp - 4, m.l + pw, m.t + ph]];
+    ctx2.font = '600 ' + fs + 'px Inter, system-ui, sans-serif';
+    var hit = function (a, b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; };
+    var lab = ROWS.filter(function (r) { return r.l; }).sort(function (a, b) { return a.p - b.p || b.w - a.w; });
+    var limit = narrow ? 22 : lab.length, dots = '', labels = '';
+    lab.forEach(function (r, i) {
+      var cx = X(r.x), cy = Y(r.y), rad = narrow ? 4 : 5;
+      dots += '<circle class="qd-pt" data-s="' + esc(r.s) + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rad + '" fill="' + COL[r.q] + '" stroke="var(--surface)" stroke-width="1.5"/>';
+      placed.push([cx - rad, cy - rad, cx + rad, cy + rad]);
+      if (i >= limit) return;
+      var tw = ctx2.measureText(r.l).width, th = fs + 2, o = rad + 3;
+      var cand = [[cx + o, cy - th / 2, 'start'], [cx - o - tw, cy - th / 2, 'end'], [cx - tw / 2, cy - o - th, 'middle'], [cx - tw / 2, cy + o, 'middle'],
+        [cx + o, cy - th - 1, 'start'], [cx + o, cy + 1, 'start'], [cx - o - tw, cy - th - 1, 'end'], [cx - o - tw, cy + 1, 'end']];
+      for (var k = 0; k < cand.length; k++) {
+        var lx = cand[k][0], ly = cand[k][1], a = cand[k][2], bb = [lx - 1, ly - 1, lx + tw + 1, ly + th + 1];
+        if (bb[0] < m.l || bb[2] > m.l + pw || bb[1] < m.t || bb[3] > m.t + ph) continue;
+        if (placed.some(function (p) { return hit(p, bb); })) continue;
+        placed.push(bb);
+        var tx = a === 'start' ? lx : a === 'end' ? lx + tw : lx + tw / 2;
+        labels += '<text class="qd-lb" data-s="' + esc(r.s) + '" x="' + tx.toFixed(1) + '" y="' + (ly + th - 3).toFixed(1) + '" text-anchor="' + a + '" font-size="' + fs + '" font-weight="600" fill="var(--text)" paint-order="stroke" stroke="var(--surface)" stroke-width="3" stroke-linejoin="round">' + esc(r.l) + '</text>';
+        break;
+      }
+    });
+    g += dots + labels;
+    if (sel) g += '<circle cx="' + X(sel.x) + '" cy="' + Y(sel.y) + '" r="13" fill="none" stroke="var(--teal)" stroke-width="3"/><circle cx="' + X(sel.x) + '" cy="' + Y(sel.y) + '" r="5" fill="' + COL[sel.q] + '"/>';
+    svg.innerHTML = g;
+    geo = { X: X, Y: Y, W: W };
+    if (sel) show(sel); else tip.hidden = true;
+  }
+  function show(r) {
+    tip.innerHTML = '<strong>' + esc(r.n) + '</strong><span class="qd-tq" style="color:' + COL[r.q] + '">' + esc(T.q[r.q]) + '</span><br>' +
+      esc(T.exp) + ': ' + Math.round(r.x) + '/100 · ' + esc(T.pay) + ': ' + money(r.y) +
+      (r.w ? '<br>' + esc(T.wf) + ': ' + Math.round(r.w).toLocaleString('en-US') : '') + '<br><a href="' + href(r) + '">' + esc(T.view) + '</a>';
+    tip.hidden = false;
+    var sc = svg.clientWidth / geo.W, px = geo.X(r.x) * sc + 8, py = geo.Y(r.y) * sc + 8, bw = box.clientWidth, tw = Math.min(260, bw - 24);
+    tip.style.left = Math.max(8, Math.min(px + 14, bw - tw - 8)) + 'px';
+    var h = tip.offsetHeight;
+    tip.style.top = (py + 18 + h > box.clientHeight - 8 ? Math.max(8, py - h - 14) : py + 18) + 'px';
+  }
+  function pick(r) { sel = r; draw(); if (r) { try { history.replaceState(null, '', location.pathname + location.search + '#' + r.s); } catch (e) {} } }
+  var find = function (s) { return ROWS.filter(function (r) { return r.s === s; })[0]; };
+  svg.addEventListener('click', function (e) {
+    var el = e.target.closest('.qd-pt,.qd-lb');
+    if (!el) { sel = null; draw(); return; }
+    pick(find(el.getAttribute('data-s')));
+  });
+  svg.addEventListener('mousemove', function (e) {
+    if (sel) return;
+    var el = e.target.closest('.qd-pt,.qd-lb');
+    if (el) show(find(el.getAttribute('data-s'))); else tip.hidden = true;
+  });
+  svg.addEventListener('mouseleave', function () { if (!sel) tip.hidden = true; });
+  document.getElementById('qd-jobs').innerHTML = ROWS.map(function (r) { return '<option value="' + esc(r.n) + '">'; }).join('');
+  document.getElementById('qd-q').addEventListener('input', function (e) {
+    var v = e.target.value.trim().toLowerCase(); if (v.length < 2) return;
+    var r = ROWS.filter(function (r) { return r.n.toLowerCase() === v; })[0] ||
+      ROWS.filter(function (r) { return r.n.toLowerCase().indexOf(v) >= 0 || (r.l && r.l.toLowerCase().indexOf(v) >= 0); })[0];
+    if (r) pick(r);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sel) { sel = null; draw(); } });
+  var h = decodeURIComponent(location.hash.slice(1)); if (h) sel = find(h) || null;
+  var ro = new ResizeObserver(function () { draw(); }); ro.observe(box);
+  draw();
+})();
+</script>
+<style>
+  .qd-wrap { --qd-safe: #00734b; --qd-shift: #6647c0; --qd-low: #4d626d; --qd-risk: #b32228;
+    --qd-tint-safe: #e8f6ef; --qd-tint-shift: #efecfb; --qd-tint-low: #eef1f3; --qd-tint-risk: #fdeeee;
+    --teal: #00b4bc; max-width: 1100px; padding-top: 28px; padding-bottom: 48px; }
+  :root[data-theme="dark"] .qd-wrap { --qd-safe: #34d399; --qd-shift: #a998f0; --qd-low: #9fb0bd; --qd-risk: #f87171;
+    --qd-tint-safe: #0f2a22; --qd-tint-shift: #1e1836; --qd-tint-low: #162130; --qd-tint-risk: #2e1417; --teal: #3fd3da; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .qd-wrap { --qd-safe: #34d399; --qd-shift: #a998f0; --qd-low: #9fb0bd; --qd-risk: #f87171;
+    --qd-tint-safe: #0f2a22; --qd-tint-shift: #1e1836; --qd-tint-low: #162130; --qd-tint-risk: #2e1417; --teal: #3fd3da; } }
+  .qd-head h1 { font-size: clamp(30px, 4.4vw, 46px); line-height: 1.08; margin: 0 0 10px; letter-spacing: -.02em; }
+  .qd-lead { color: var(--text-body); font-size: 1.04rem; max-width: 70ch; margin: 0 0 18px; }
+  .qd-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
+  @media (max-width: 760px) { .qd-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .qd-fig { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+  .qd-fig b { display: block; font-size: 1.55rem; line-height: 1.15; font-weight: 800; }
+  .qd-fig span { font-size: .82rem; color: var(--text-muted); }
+  .qd-fig.safe b, .qd-qcard.safe h3 { color: var(--qd-safe); } .qd-fig.shift b, .qd-qcard.shift h3 { color: var(--qd-shift); }
+  .qd-fig.low b, .qd-qcard.low h3 { color: var(--qd-low); } .qd-fig.risk b, .qd-qcard.risk h3 { color: var(--qd-risk); }
+  .qd-tools { display: flex; flex-wrap: wrap; gap: 10px 14px; margin: 0 0 12px; }
+  .qd-field { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; color: var(--text-strong); }
+  .qd-find { flex: 1 1 260px; }
+  .qd-field select, .qd-field input { font: inherit; font-size: 16px; font-weight: 400; min-height: 44px; padding: 8px 12px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); }
+  .qd-box { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 8px; }
+  #qd-chart { display: block; width: 100%; height: auto; touch-action: manipulation; }
+  .qd-tip { position: absolute; z-index: 3; max-width: 260px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; box-shadow: var(--shadow); font-size: .86rem; line-height: 1.45; color: var(--text-body); }
+  .qd-tip strong { display: block; color: var(--text); margin-bottom: 2px; }
+  .qd-tq { font-weight: 600; }
+  .qd-tip a { display: inline-block; margin-top: 6px; font-weight: 600; }
+  .qd-note { font-size: .84rem; color: var(--text-muted); margin: 10px 2px 0; }
+  .qd-why { margin: 22px 0 0; padding: 16px 18px; border-radius: 14px; background: var(--qd-tint-shift); }
+  .qd-why h2 { font-size: 1.05rem; margin: 0 0 6px; color: var(--text-strong); }
+  .qd-why p { margin: 0; color: var(--text-body); line-height: 1.65; }
+  .qd-quads { margin-top: 32px; }
+  .qd-quads h2, .qd-faq h2 { font-size: clamp(20px, 2.4vw, 26px); margin: 0 0 14px; }
+  .qd-qgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 700px) { .qd-qgrid { grid-template-columns: minmax(0, 1fr); } }
+  .qd-qcard { border-radius: 14px; padding: 14px 16px; }
+  .qd-qcard.safe { background: var(--qd-tint-safe); } .qd-qcard.shift { background: var(--qd-tint-shift); }
+  .qd-qcard.low { background: var(--qd-tint-low); } .qd-qcard.risk { background: var(--qd-tint-risk); }
+  .qd-qcard h3 { margin: 0 0 2px; font-size: 1.05rem; }
+  .qd-qcard h3 small { font-size: .8rem; font-weight: 500; color: var(--text-muted); margin-left: 6px; }
+  .qd-qcard p { margin: 0 0 10px; font-size: .88rem; color: var(--text-muted); }
+  .qd-qcard ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .qd-qcard li a { display: inline-flex; gap: 6px; align-items: baseline; padding: 5px 10px; border-radius: 999px; background: var(--surface);
+    border: 1px solid var(--line); color: var(--text); font-size: .86rem; }
+  .qd-qcard li a small { color: var(--text-muted); font-size: .76rem; }
+  .qd-faq { margin-top: 32px; }
+  .qd-faq .faq-item { border-bottom: 1px solid var(--line); }
+  .qd-faq .faq-item summary { list-style: none; cursor: pointer; padding: 14px 0; font-weight: 600; color: var(--text); display: flex; justify-content: space-between; gap: 12px; }
+  .qd-faq .faq-item summary::-webkit-details-marker { display: none; }
+  .qd-faq .faq-answer { padding: 0 0 14px; color: var(--text-body); font-size: .92rem; line-height: 1.7; }
+  .qd-faq .faq-answer p { margin: 0; }
+  .qd-src { font-size: .84rem; margin-top: 18px; }
+</style>
+{{- end }}

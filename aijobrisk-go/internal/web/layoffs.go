@@ -333,6 +333,7 @@ func Layoffs(w http.ResponseWriter, ctx *Ctx) {
 	}
 	ld["temporalCoverage"] = listFrom + "/" + day(today)
 	ctx.JSONLD = jsonLD(ld)
+	ctx.SetAskAITopic("layoffs", "the layoff tracker")
 	renderPage(w, "layoffs.html", vm)
 }
 

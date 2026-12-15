@@ -1,12 +1,28 @@
+{{ define "ask_ai_links" -}}
+{{ range .Links }}<a class="ask-ai-link" href="{{ .Href }}" target="_blank" rel="noopener noreferrer nofollow"
+       data-provider="{{ .Key }}"{{ with $.Intent }} data-intent="{{ . }}"{{ end }} aria-label="Ask {{ .Name }} (opens in a new tab)"><svg width="18" height="18" viewBox="0 0 24 24"
+       fill="currentColor" fill-rule="evenodd" aria-hidden="true" focusable="false">{{ .Icon }}</svg><span>{{ .Name }}</span></a>
+    {{ end }}
+{{- end }}
 {{ define "ask_ai" -}}
 <div class="ask-ai" data-section="ask-ai">
   <p class="ask-ai-h">{{ .Heading }}</p>
   {{ if .Hint }}<p class="ask-ai-hint">{{ .Hint }}</p>{{ end }}
-  <div class="ask-ai-list">
-    {{ range .Links }}<a class="ask-ai-link" href="{{ .Href }}" target="_blank" rel="noopener noreferrer nofollow"
-       data-provider="{{ .Key }}" aria-label="Ask {{ .Name }} (opens in a new tab)"><svg width="18" height="18" viewBox="0 0 24 24"
-       fill="currentColor" fill-rule="evenodd" aria-hidden="true" focusable="false">{{ .Icon }}</svg><span>{{ .Name }}</span></a>
+  {{ if .Intents -}}
+  {{/* 问题选项：纯 CSS 单选（:has）切换下面对应的一组按钮；不支持 :has 的浏览器固定显示第一组。 */}}
+  <div class="ask-ai-intents" role="radiogroup" aria-label="{{ .Heading }}">
+    {{ range $i, $x := .Intents }}<input type="radio" class="ask-ai-r" name="ask-ai-intent" id="ask-ai-{{ $x.Key }}" value="{{ $x.Key }}"{{ if eq $i 0 }} checked{{ end }}>
+    <label class="ask-ai-chip" for="ask-ai-{{ $x.Key }}">{{ $x.Label }}</label>
     {{ end }}
   </div>
+  {{ range .Intents }}<div class="ask-ai-list" data-intent="{{ .Key }}">
+    {{ template "ask_ai_links" (dict "Links" .Links "Intent" .Key) }}
+  </div>
+  {{ end }}
+  {{- else -}}
+  <div class="ask-ai-list">
+    {{ template "ask_ai_links" (dict "Links" .Links "Intent" "") }}
+  </div>
+  {{- end }}
 </div>
 {{- end }}

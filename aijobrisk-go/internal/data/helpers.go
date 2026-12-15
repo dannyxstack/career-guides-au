@@ -98,3 +98,15 @@ func FmtSalary(v *float64, country string) string {
 	}
 	return sym + Comma(int(*v+0.5))
 }
+
+// SalarySymbol 该国薪资的货币符号（无符号的货币返回代码加空格，如 "CHF "）。图表刻度用。
+func SalarySymbol(country string) string {
+	cur := "USD"
+	if c, ok := CURRENCY[country]; ok {
+		cur = c
+	}
+	if s := currencySymbol[cur]; s != "" {
+		return s
+	}
+	return cur + " "
+}

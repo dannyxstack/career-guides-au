@@ -41,6 +41,7 @@ type Ctx struct {
 	OGType      string      // og:type（默认 website；文章页设 article）
 	OGImage     string      // og:image 绝对 URL（空则不发）
 	AskAIInline *AskAIBlock // 页面正文内的 Ask AI 块（职业页）；设置后页脚不再重复显示
+	AskAITopic  *AskAIBlock // 页脚 Ask AI 改为问本页（SetAskAITopic）；未设置时问整个网站
 }
 
 // OGTypeOr og:type，默认 website。

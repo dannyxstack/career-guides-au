@@ -122,6 +122,7 @@ func BlogPost(w http.ResponseWriter, ctx *Ctx, slug string) {
 			break
 		}
 	}
+	ctx.SetAskAITopic("blog", p.Title)
 	renderPage(w, "blog_post.html", vm)
 }
 

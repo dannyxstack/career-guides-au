@@ -468,7 +468,7 @@ func Job(w http.ResponseWriter, ctx *Ctx, slug, country string) {
 	if vm.CountrySpecific {
 		cn = vm.CountryName
 	}
-	ctx.SetAskAIForJob(vm.DispName, cn)
+	ctx.SetAskAIForJob(vm.DispName, cn, jobAskFacts(vm, ai))
 	renderPage(w, "job.html", vm)
 }
 
@@ -691,4 +691,30 @@ func isMigrationFAQ(q, a string) bool {
 		}
 	}
 	return false
+}
+
+// jobAskFacts 职业页 Ask AI 提示词里的关键数据：数值取页面所示，任务与技能用英文（提示词是英文）。
+func jobAskFacts(vm *JobVM, ai *model.AI) JobAskFacts {
+	var f JobAskFacts
+	switch {
+	case vm.HasHeadline:
+		f.Score = fmt.Sprintf("AI risk score (2030): %d%%", vm.HeadlinePct)
+	case vm.HasAioe:
+		f.Score = fmt.Sprintf("AI exposure: %d/100", vm.AioePct)
+	}
+	if vm.AvgSalary != "" && vm.AvgSalary != "—" {
+		f.Salary = "Average salary: " + vm.AvgSalary
+	}
+	if ai != nil {
+		en := func(xs []string) []string {
+			out := make([]string, 0, len(xs))
+			for _, x := range xs {
+				out = append(out, data.Tr(x, "en"))
+			}
+			return out
+		}
+		f.Replaced, f.Moat, f.Skills = en(ai.ReplacedZh), en(ai.MoatZh), en(ai.SkillsZh)
+	}
+	f.Adjacent = vm.Adjacent
+	return f
 }

@@ -292,6 +292,11 @@ func RiskMap(w http.ResponseWriter, ctx *Ctx, country string) {
 		vm.RelatedNews = topNews(data.BlogForCountry(country), 4)
 	}
 	ctx.JSONLD = faqLD(vm.FAQ)
+	if global {
+		ctx.SetAskAITopic("riskmap", "the world (all countries combined)")
+	} else {
+		ctx.SetAskAITopic("riskmap", cn)
+	}
 	renderPage(w, "job_risk_map.html", vm)
 }
 

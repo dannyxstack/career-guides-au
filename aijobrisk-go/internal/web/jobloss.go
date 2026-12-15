@@ -214,6 +214,7 @@ func JobLossHub(w http.ResponseWriter, ctx *Ctx) {
 	if len(rows) > 0 {
 		defCC = rows[0].CC
 	}
+	ctx.SetAskAITopic("jobloss", pageSubject(ctx))
 	renderPage(w, "job_loss_hub.html", &JobLossHubVM{
 		Ctx: ctx, Agg: g, MidTargetPct: int(midTarget + 0.5),
 		NCountries: len(rows), Countries: rows, TopOccs: top,
