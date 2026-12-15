@@ -60,6 +60,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      # 先核对线上：git 里已到发布日的文章是否都在 aijobrisk.com 上。不依赖服务器配置，
+      # 能抓到服务器自己发现不了的故障（2026-11 镜像被误删，博客空白了 33 天）。
+      # 失败不阻塞当天起草，最后一步才把 job 标红（GitHub 会发邮件）。
+      - name: Check live blog matches git
+        id: live
+        continue-on-error: true
+        run: python ops/check-live-blog.py --site https://aijobrisk.com
+
       - name: Install deps
         run: pip install --disable-pip-version-check PyYAML==6.0.3 Markdown==3.10.3 requests==2.33.1 python-dotenv==1.0.1
 
@@ -108,4 +116,10 @@ jobs:
             3) echo "::error title=Topic pool exhausted::Add topics to scripts/blog_topics.txt. $reason" ;;
             *) echo "::error title=draft_blog exited $rc (will retry next run)::$reason" ;;
           esac
+          exit 1
+
+      - name: Fail if the live blog is missing posts
+        if: steps.live.outcome == 'failure'
+        run: |
+          echo "::error title=Live blog is missing posts::See the 'Check live blog matches git' step. Server: journalctl -u aijobrisk-go | grep blog; /var/log/blog-pull.log"
           exit 1

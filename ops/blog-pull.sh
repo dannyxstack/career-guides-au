@@ -27,7 +27,7 @@ INDEX=aijobrisk-go/data/blog/index.json
 MARK="$MIRROR/.git/aijobrisk-blog-mirror"
 
 say() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
-die() { code="$1"; shift; echo "ERROR: $*" >&2; exit "$code"; }
+die() { code="$1"; shift; LAST_ERR="$*"; echo "ERROR: $*" >&2; exit "$code"; }
 
 DRY=0; FORCE=0; INIT=""
 while [ $# -gt 0 ]; do
@@ -40,6 +40,44 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# ---------- 失败告警（Telegram）----------
+# 2026-11 镜像被误删后，这个脚本连续报错一个多月没人发现。现在：第一次失败时发一条 Telegram，
+# 同一个错误不重复发（cron 每 10 分钟跑一次），恢复正常时再发一条。
+# 需要 .env 里的 TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID（与站点收件提醒共用）；没配置则只写日志。
+STATE="${STATE_FILE:-/var/tmp/aijobrisk-blog-pull.failing}"
+TG_API="${TG_API:-https://api.telegram.org}"
+SYNC_OK=0
+envval() { [ -r "$ENV_FILE" ] && grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- | tr -d "\"'\r" || true; }
+notify() {
+  local tok chat
+  tok="${TELEGRAM_BOT_TOKEN:-$(envval TELEGRAM_BOT_TOKEN)}"
+  chat="${TELEGRAM_CHAT_ID:-$(envval TELEGRAM_CHAT_ID)}"
+  if [ -z "$tok" ] || [ -z "$chat" ]; then
+    echo "(告警未发送：$ENV_FILE 里没有 TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)" >&2
+    return 0
+  fi
+  curl -fsS -m 15 -o /dev/null "$TG_API/bot$tok/sendMessage" --data-urlencode "chat_id=$chat" \
+    --data-urlencode "text=$1" --data-urlencode "disable_web_page_preview=true" || echo "(Telegram 告警发送失败)" >&2
+}
+on_exit() {
+  local rc=$?
+  [ "$DRY" = 1 ] && return 0
+  if [ "$rc" -ne 0 ]; then
+    local sig="$rc:${LAST_ERR:-unknown}"
+    if [ ! -f "$STATE" ] || [ "$(cat "$STATE" 2>/dev/null)" != "$sig" ]; then
+      notify "⚠️ aijobrisk.com 博客同步失败（$(hostname)，退出码 $rc）
+${LAST_ERR:0:600}
+新文章不会上线，直到修复。日志：/var/log/blog-pull.log"
+      printf '%s' "$sig" > "$STATE" 2>/dev/null || true
+    fi
+  elif [ "$SYNC_OK" = 1 ] && [ -f "$STATE" ]; then
+    notify "✅ aijobrisk.com 博客同步已恢复（$(hostname)）"
+    rm -f "$STATE"
+  fi
+  return 0
+}
+trap on_exit EXIT
+
 command -v git >/dev/null || die 1 "需要 git"
 command -v python3 >/dev/null || die 1 "需要 python3（防误删检查要解析 index.json）"
 
@@ -50,6 +88,12 @@ if [ -n "$INIT" ]; then
   git clone --quiet --depth=1 --filter=blob:none --sparse --branch "$BRANCH" "$INIT" "$MIRROR"
   git -C "$MIRROR" sparse-checkout set "${PATHS[@]}"
   touch "$MARK"   # 标记：本脚本只会对带标记的目录执行 reset --hard
+  SYNC_OK=1
+  if [ -r "$ENV_FILE" ] && grep -q "^AIJOBRISK_BLOG_DIR=$MIRROR/" "$ENV_FILE"; then
+    # 重建镜像（例如被误删后）时 .env 早已配好：不要再提示生成新 token，免得改错。
+    say "完成。$ENV_FILE 已配置，无需改动；运行 $0 --force 让服务重载即可。"
+    exit 0
+  fi
   say "完成。请在 $ENV_FILE 加入（然后重启一次服务）："
   echo "    AIJOBRISK_BLOG_DIR=$MIRROR/aijobrisk-go/data/blog"
   echo "    AIJOBRISK_BLOG_STATIC_DIR=$MIRROR/aijobrisk-go/static/blog"
@@ -66,6 +110,7 @@ old="$(git -C "$MIRROR" rev-parse HEAD)"
 new="$(git -C "$MIRROR" rev-parse FETCH_HEAD)"
 
 if [ "$old" = "$new" ] && [ "$FORCE" = 0 ]; then
+  SYNC_OK=1
   exit 0   # 无新提交，静默退出（cron 每 10 分钟跑，不刷日志）
 fi
 
@@ -99,6 +144,7 @@ fi
 # --noproxy：服务器若设了 http_proxy，curl 会把 127.0.0.1 也送去代理。
 if out="$(curl -fsS --noproxy '*' -m 15 -X POST -H "X-Reload-Token: $token" "$RELOAD_URL" 2>&1)"; then
   say "重载成功：$out"
+  SYNC_OK=1
 else
   die 2 "重载接口调用失败：$out
   文件已同步到镜像，但运行中的进程还没读到。可能原因：服务还是旧二进制（接口不存在会 404）、

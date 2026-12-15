@@ -68,7 +68,7 @@ func main() {
 	// 博客头图单独挂：可指向独立镜像（AIJOBRISK_BLOG_STATIC_DIR），且禁止列目录以免暴露定时文章。
 	blogStatic := env("AIJOBRISK_BLOG_STATIC_DIR", staticDir+"/blog")
 	mux.Handle("/static/blog/", web.WithCacheControl(
-		http.StripPrefix("/static/blog/", web.NoListing(http.FileServer(http.Dir(blogStatic)))), web.StaticCacheControl))
+		http.StripPrefix("/static/blog/", web.NoListing(http.FileServer(web.FallbackDir{Primary: http.Dir(blogStatic), Fallback: http.Dir(staticDir + "/blog")}))), web.StaticCacheControl))
 	mux.HandleFunc("/logo.svg", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", web.StaticCacheControl)
 		http.ServeFile(w, r, staticDir+"/logo.svg")
@@ -91,8 +91,8 @@ func main() {
 
 	addr := host + ":" + port
 	bs := data.BlogStatsNow()
-	log.Printf("[blog] %d posts: %d visible, %d scheduled (next %q); dir=%s static=%s reload-endpoint=%v",
-		bs.Total, bs.Visible, bs.Scheduled, bs.Next, data.BlogDir(), blogStatic, web.ReloadEnabled())
+	log.Printf("[blog] %d posts: %d visible, %d scheduled (next %q); dir=%s fallback=%v static=%s reload-endpoint=%v",
+		bs.Total, bs.Visible, bs.Scheduled, bs.Next, bs.Dir, bs.Fallback, blogStatic, web.ReloadEnabled())
 	log.Printf("[newsletter] %s", newsletter.Status())
 	log.Printf("[serve] aijobrisk-go on http://%s (site=%s)", addr, site)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}

@@ -180,3 +180,44 @@ func TestBlogDirEnvOverridesDataDir(t *testing.T) {
 		t.Fatalf("posts not read from mirror dir: %d", len(BlogPosts()))
 	}
 }
+
+func TestBlogFallsBackWhenMirrorMissing(t *testing.T) {
+	dir := withDataDir(t)
+	writeBlogFixture(t, dir, fixturePosts()) // data/blog 有完整文章
+	setBlogDay(t, "2026-10-21")
+	t.Setenv("AIJOBRISK_BLOG_DIR", filepath.Join(t.TempDir(), "gone", "blog")) // 镜像被删
+	loadBlog()
+	if len(BlogPosts()) != 2 {
+		t.Fatalf("expected fallback to data/blog, got %d posts", len(BlogPosts()))
+	}
+	st := BlogStatsNow()
+	if !st.Fallback || st.Dir != filepath.Join(dir, "blog") {
+		t.Fatalf("stats should report fallback to data/blog: %+v", st)
+	}
+	// 镜像恢复后重载：切回镜像、不再标记回退
+	mirror := t.TempDir()
+	writeBlogFixture(t, mirror, fixturePosts()[:1])
+	t.Setenv("AIJOBRISK_BLOG_DIR", filepath.Join(mirror, "blog"))
+	if _, err := ReloadBlog(); err != nil {
+		t.Fatal(err)
+	}
+	if st := BlogStatsNow(); st.Fallback || st.Total != 1 {
+		t.Fatalf("after mirror restored: %+v", st)
+	}
+}
+
+func TestBlogCorruptMirrorDoesNotFallBack(t *testing.T) {
+	dir := withDataDir(t)
+	writeBlogFixture(t, dir, fixturePosts())
+	mirror := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(mirror, "blog"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mirror, "blog", "index.json"), []byte("{bad"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AIJOBRISK_BLOG_DIR", filepath.Join(mirror, "blog"))
+	if _, err := ReloadBlog(); err == nil {
+		t.Fatal("corrupt mirror index must be an error, not a silent switch to data/blog")
+	}
+}

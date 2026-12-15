@@ -157,3 +157,21 @@ bash ops/pull.sh --dry-run  # 只看远端有哪些新提交
 | 2 | 有冲突，已自动回滚，本地和拉取前完全一样 |
 | 3 | 远端新增文件会覆盖本地未跟踪的同名文件，未拉取 |
 | 4 | 已拉取，但本地未提交的改动放回时冲突，改动在 stash 里（`git stash pop` 取回） |
+
+### 故障告警与兜底（2026-12 加）
+
+2026-11 博客镜像被误删，服务器 11-12 重启后博客空白了 33 天才被发现。现在有三层保护：
+
+| 层 | 做什么 | 需要配置 |
+|---|---|---|
+| **服务端兜底** | 镜像里没有 `index.json` 时，Go 改读代码目录的 `data/blog`（头图同样回退到 `static/blog`），日志打 `[blog] WARNING … falling back`，启动日志带 `fallback=true` | 无 |
+| **同步失败告警** | `blog-pull.sh` 第一次失败时发 Telegram，同一错误不重复发，恢复时再发一条。状态记在 `/var/tmp/aijobrisk-blog-pull.failing` | `.env` 里的 `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`（没配则只写日志） |
+| **线上核对** | GitHub Actions 每天先跑 `ops/check-live-blog.py`：git 里已到发布日的文章不在线上 sitemap 里，job 标红，GitHub 发邮件 | 无 |
+
+兜底只针对「目录不存在」；镜像里的 `index.json` 损坏仍然报错，不会悄悄换源。
+兜底期间站点有文章，但 bot 新发的文章不会出现，所以线上核对仍会报警，直到镜像恢复：
+
+```bash
+bash /opt/career-guides-au/ops/blog-pull.sh --init "$(git -C /opt/career-guides-au remote get-url origin)"
+bash /opt/career-guides-au/ops/blog-pull.sh --force
+```

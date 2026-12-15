@@ -2,7 +2,10 @@ package data
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -72,6 +75,7 @@ type blogView struct {
 type blogStore struct {
 	all     []*BlogPost // newest-first
 	authors map[string]BlogAuthor
+	src     blogSrc    // 这份快照读自哪里
 	mu      sync.Mutex // 只保护跨日重建 view
 	view    atomic.Pointer[blogView]
 }
@@ -102,14 +106,43 @@ func BlogDir() string {
 	return filepath.Join(dataDir, "blog")
 }
 
+// fallbackBlogDir 代码目录里随 git 更新的 data/blog（与镜像内容相同，只是不随 bot 自动刷新）。
+func fallbackBlogDir() string { return filepath.Join(dataDir, "blog") }
+
+// blogSrc 当前快照实际读自哪个目录、是否为回退。
+type blogSrc struct {
+	dir      string
+	fallback bool
+}
+
+var blogSource atomic.Pointer[blogSrc]
+
+// BlogSource 当前博客实际读取的目录，以及是否因镜像缺失而回退。
+func BlogSource() (dir string, fallback bool) {
+	if s := blogSource.Load(); s != nil {
+		return s.dir, s.fallback
+	}
+	return BlogDir(), false
+}
+
 // readBlogStore 从博客目录读出一份全量快照。
+//
+// 配置的镜像目录（AIJOBRISK_BLOG_DIR）里没有 index.json 时，回退到代码目录的 data/blog 并大声记日志：
+// 2026-11 镜像目录被手动清理掉，11-12 重启后博客空白了 33 天才被发现。回退只针对「不存在」，
+// 镜像里的 index.json 损坏仍然报错（防误删检查本应挡住坏提交，损坏说明真出了问题，不该悄悄换源）。
 func readBlogStore() (*blogStore, error) {
 	var doc struct {
 		Posts   []*BlogPost           `json:"posts"`
 		Authors map[string]BlogAuthor `json:"authors"`
 	}
-	dir := BlogDir()
+	dir, fb := BlogDir(), false
 	b, err := os.ReadFile(filepath.Join(dir, "index.json"))
+	if err != nil && errors.Is(err, fs.ErrNotExist) && dir != fallbackBlogDir() {
+		log.Printf("[blog] WARNING: %s has no index.json (%v); falling back to %s. "+
+			"New posts will not appear until the mirror is restored: ops/blog-pull.sh --init <repo>", dir, err, fallbackBlogDir())
+		dir, fb = fallbackBlogDir(), true
+		b, err = os.ReadFile(filepath.Join(dir, "index.json"))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -132,6 +165,7 @@ func readBlogStore() (*blogStore, error) {
 	}
 	// 统一 newest-first（Python 已排，这里兜底保证）。
 	sort.SliceStable(s.all, func(i, j int) bool { return s.all[i].PublishedAt > s.all[j].PublishedAt })
+	s.src = blogSrc{dir: dir, fallback: fb}
 	return s, nil
 }
 
@@ -189,9 +223,10 @@ func curBlog() *blogView {
 func loadBlog() {
 	s, err := readBlogStore()
 	if err != nil {
-		s = &blogStore{authors: map[string]BlogAuthor{}}
+		s = &blogStore{authors: map[string]BlogAuthor{}, src: blogSrc{dir: BlogDir()}}
 	}
 	blogCur.Store(s)
+	blogSource.Store(&s.src)
 }
 
 // BlogStats 重载结果摘要。
@@ -201,6 +236,8 @@ type BlogStats struct {
 	Scheduled int    `json:"scheduled"` // 尚未到发布日
 	Next      string `json:"next"`      // 下一篇定时文章的发布日（无则空）
 	Day       string `json:"day"`       // 判定所用的 UTC 日期
+	Dir       string `json:"dir"`       // 实际读取的目录
+	Fallback  bool   `json:"fallback"`  // true = 镜像缺失，正读代码目录的 data/blog
 }
 
 // ReloadBlog 重读 data/blog/ 并原子替换。读失败时保留旧数据并返回错误——
@@ -213,12 +250,14 @@ func ReloadBlog() (BlogStats, error) {
 		return BlogStats{}, fmt.Errorf("reload blog: %w (kept previous %d posts)", err, len(BlogPosts()))
 	}
 	blogCur.Store(s)
+	blogSource.Store(&s.src)
 	return BlogStatsNow(), nil
 }
 
 // BlogStatsNow 当前快照的统计（运维与重载接口用）。
 func BlogStatsNow() BlogStats {
 	st := BlogStats{Day: blogToday()}
+	st.Dir, st.Fallback = BlogSource()
 	s := blogCur.Load()
 	if s == nil {
 		return st
