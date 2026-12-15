@@ -83,6 +83,45 @@
       "toc": "<div class=\"toc\">\n<ul>\n<li><a href=\"#the-pivot-is-real-and-it-is-not-a-panic-move\">The pivot is real, and it is not a panic move</a></li>\n<li><a href=\"#what-ai-adjacent-actually-means\">What \"AI-adjacent\" actually means</a></li>\n<li><a href=\"#where-the-exposure-actually-sits\">Where the exposure actually sits</a></li>\n<li><a href=\"#three-routes-that-tend-to-work\">Three routes that tend to work</a><ul>\n<li><a href=\"#1-the-domain-plus-tools-route\">1. The domain-plus-tools route</a></li>\n<li><a href=\"#2-the-assurance-route\">2. The assurance route</a></li>\n<li><a href=\"#3-the-bridge-route\">3. The bridge route</a></li>\n</ul>\n</li>\n<li><a href=\"#plan-for-the-pivot-like-a-project\">Plan for the pivot like a project</a></li>\n<li><a href=\"#the-takeaway\">The takeaway</a></li>\n</ul>\n</div>\n"
     },
     {
+      "slug": "if-agi-arrives-what-happens-to-ordinary-jobs",
+      "title": "If AGI Arrives, What Happens to Ordinary Jobs?",
+      "dek": "Nobody agrees on when, or whether, artificial general intelligence will arrive. Here is what it would change for everyday work, what it probably would not, and what you can do now.",
+      "type": "post",
+      "published_at": "2026-12-15",
+      "updated_at": "2026-12-15",
+      "featured": true,
+      "author": "editorial",
+      "hero_image": "/static/blog/if-agi-arrives-what-happens-to-ordinary-jobs.svg",
+      "hero_alt": "If AGI Arrives, What Happens to Ordinary Jobs?",
+      "hero_credit": "",
+      "tags": [
+        "research",
+        "augmentation",
+        "reskilling"
+      ],
+      "related_slugs": [
+        "software-developer",
+        "customer-service-representative",
+        "registered-nurse",
+        "lawyer",
+        "electrician",
+        "plumbers-pipefitters-and-steamfitters"
+      ],
+      "related_sectors": [
+        "professional",
+        "admin-support",
+        "health",
+        "construction",
+        "finance"
+      ],
+      "related_countries": [
+        "US"
+      ],
+      "reading_min": 6,
+      "word_count": 1044,
+      "toc": "<div class=\"toc\">\n<ul>\n<li><a href=\"#first-what-agi-would-actually-mean\">First, what AGI would actually mean</a></li>\n<li><a href=\"#todays-exposure-map-is-a-preview-not-the-destination\">Today's exposure map is a preview, not the destination</a></li>\n<li><a href=\"#what-agi-would-not-remove-on-its-own\">What AGI would not remove on its own</a></li>\n<li><a href=\"#what-would-likely-change-for-ordinary-workers\">What would likely change for ordinary workers</a></li>\n<li><a href=\"#what-you-can-do-now-whenever-agi-arrives\">What you can do now, whenever AGI arrives</a></li>\n<li><a href=\"#takeaway\">Takeaway</a></li>\n</ul>\n</div>\n"
+    },
+    {
       "slug": "from-data-entry-to-data-steward-a-realistic-ai-reskilling-path",
       "title": "From Data Entry to Data Steward: A Realistic AI Reskilling Path",
       "dek": "Automation is compressing routine data entry, but the same shift creates demand for people who can govern, clean and interpret data — a credible ladder for workers willing to retrain.",
