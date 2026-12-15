@@ -335,6 +335,68 @@ Go（internal/data/blog.go）
   根域名 MX 指向 Resend 后，发往 `@aijobrisk.com` 任意地址的邮件都会进来。额度紧张时升 Pro（$20/月，不限每日）。
 - 开通后需在 Resend 账号里确认：免费版能否用 Inboxes、Inbox 会话保留多久（数据保留期是 30 天）、能否拒收不存在的地址。
 
+## 十、裁员雷达（/layoffs，无人值守每日更新）
+
+> 与博客同一套链路：GitHub Actions 抓取并提交到 git，服务器上的 `ops/blog-pull.sh` 同步并热重载。
+> **服务器零新增配置**：雷达数据在同一个博客镜像里，Go 自动在 `AIJOBRISK_BLOG_DIR` 的同级目录找到 `layoffs/`。
+
+### 10.1 链路
+
+```
+GitHub Actions（每天 06:37 UTC，.github/workflows/layoffs-radar.yml）
+  └─ python -m scripts.layoffs_fetch
+       WARN：CA（EDD xlsx，含 NAICS 行业）/ TX（data.texas.gov API）/ WA（ESD 列表首页）
+             同州 + 同雇主 + 同通知日的多站点行合并为一个事件；无行业码的用 DeepSeek 归类（只归新事件）
+       新闻：Google News RSS（US/GB/AU/CA/IE/NZ 版）→ 关键词预筛 → DeepSeek 抽取 → 质量闸门
+       写 data/layoffs/YYYY-MM.json（一行一个事件）+ index.json
+  └─ commit + push 到 main（只有 index.json 的 last_ok 变化时也会提交，顺便保持仓库活跃）
+
+服务器 cron（ops/blog-pull.sh，每 10 分钟，与博客共用）
+  └─ 镜像稀疏检出自动补上 data/layoffs（老镜像首次运行时自动升级）
+  └─ 防误删：index.json 的 total 骤降 >50% 拒绝同步（退出码 4）
+  └─ POST /internal/reload-blog → 博客与雷达一起热重载
+```
+
+### 10.2 质量闸门（新闻，无人审核）
+
+| 检查 | 处理 |
+|---|---|
+| 雇主名必须逐字出现在标题里（弯引号归一） | 否则丢弃 |
+| 雇主名不能是描述（“UK bread company”“Glasgow bakery”：含小写实词即视为未点名） | 丢弃 |
+| 规范名只在「已在库的雇主」或缩写展开（VW→Volkswagen）时采用，模型推断的长名不用 | 回退为标题原文 |
+| 人数 / 百分比必须逐字出现在标题里；货币金额与百分比不算人数 | 不符则置空，事件保留 |
+| AI 标记只在标题明确提到 AI / 自动化时保留 | 否则置 false |
+| 同名雇主 10 天内合并为一个事件；**给出人数的标题永远排第一、证明 AI 的标题永远保留** | — |
+| 写盘前最终审计：人数与 AI 标记在保留的来源标题里找不到依据就清掉 | 防回归 |
+
+只存标题、媒体名和链接，不存正文。
+
+### 10.3 一次性配置
+
+1. 部署新二进制（含 `/layoffs` 页面与雷达重载）：服务器 `git pull` → `build.sh` → `restart.sh`。
+2. GitHub Secrets 已有 `DEEPSEEK_API_KEY`（博客在用），无需新增。
+3. Actions → layoffs-radar → Run workflow 试跑一次（首次可把 `news_days` 设为 7 回补一周新闻）。
+4. 10 分钟内 blog-pull 会把数据同步上线；或在服务器上手动 `bash /opt/career-guides-au/ops/blog-pull.sh`。
+
+本地：`python -m scripts.layoffs_fetch`（需要 `.env` 里的 `DEEPSEEK_API_KEY`；不想调模型用 `--no-llm`，只抓 WARN）。
+脚本固定用 `deepseek-chat`（`--model` / `LAYOFFS_MODEL` 可改）：推理模型会把 token 花在思考上、返回空 JSON。
+
+### 10.4 日常需要关心的
+
+- **失败邮件**：某个州的网站改版时，对应解析器会报错，job 标红（退出码 1），其余来源照常更新。
+  去 Actions 日志看 `FAILED warn-XX`，修 `scripts/layoffs_fetch.py` 里对应的 `warn_xx()`。
+- **撤下一条新闻事件**：从对应的 `data/layoffs/YYYY-MM.json` 删掉那一行 → commit + push；10 分钟内下线。
+  它的标题已记在 `scripts/.layoffs_seen.json`，不会被重新判定回来。
+  WARN 事件不同：120 天窗口内每次都会从州政府数据重新生成，要撤需在脚本里加排除规则。
+- **加一个州**：在 `WARN_SOURCES` 里加一个函数，返回同结构的行即可；页面上的州名、来源链接在
+  `internal/web/layoffs.go` 的 `warnSourcePage` / `warnStateName`。
+
+### 10.5 已知局限
+
+- WARN 只覆盖三个州，且通知要过几天到几周才进州政府列表，最近几周的柱子会逐步补高（页面已注明，WARN 不做环比）。
+- 新闻来源只看标题：同一雇主的不同写法偶尔会成两条；标题里没写人数的显示 n/a。
+- 「AI-linked」= 标题把裁员与 AI 联系在一起，不代表我们判断 AI 是真实原因（页面方法说明已写）。
+
 ## 资源小结
 
 | 项 | 值 |

@@ -1,0 +1,85 @@
+# 裁员雷达无人值守更新（aijobrisk.com/layoffs）
+#
+# 每天跑一次：抓 WARN（CA/TX/WA）与新闻 RSS -> DeepSeek 抽取 + 质量闸门 -> 写 data/layoffs -> 提交到 main。
+# 服务器上的 ops/blog-pull.sh（每 10 分钟）把 data/layoffs 与博客一起同步进镜像并热重载，
+# 不需要部署。数据无变化时 index.json 里只会更新各源的 last_ok 日期。
+#
+# 一次性配置：复用博客的 DEEPSEEK_API_KEY（Settings → Secrets and variables → Actions → Secrets 页签）。
+#
+# 失败即告警：任一数据源抓取失败（脚本退出码 1，通常是州政府网站改版）或全部失败（3）时本 job 标红，
+# GitHub 会给仓库所有者发邮件。部分失败时成功的数据照常提交。
+
+name: layoffs-radar
+
+on:
+  schedule:
+    - cron: "37 6 * * *"   # 每天 06:37 UTC（避开整点拥堵；美国各州前一天的更新已发布）
+  workflow_dispatch:
+    inputs:
+      news_days:
+        description: "新闻回看天数（补数据时调大，最多 30）"
+        default: "2"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: layoffs-radar
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check DEEPSEEK_API_KEY secret
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          if [ -z "$DEEPSEEK_API_KEY" ]; then
+            echo "::error title=DEEPSEEK_API_KEY not available::Add it under Settings > Secrets and variables > Actions > Secrets tab (repository secret)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install --disable-pip-version-check requests==2.33.1 python-dotenv==1.0.1 openpyxl==3.1.5
+
+      - name: Fetch layoffs
+        id: fetch
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          set +e
+          python -W ignore -m scripts.layoffs_fetch \
+            --news-days "${{ github.event.inputs.news_days || '2' }}" 2>&1 | tee "$RUNNER_TEMP/fetch.log"
+          echo "rc=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Commit & push
+        if: steps.fetch.outputs.rc != '3'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add aijobrisk-go/data/layoffs scripts/.layoffs_seen.json
+          if git diff --cached --quiet; then
+            echo "Nothing new."
+            exit 0
+          fi
+          git commit -m "data(layoffs): radar update $(date -u +%F) [bot]"
+          git pull --rebase --autostash origin main
+          git push origin HEAD:main
+
+      - name: Alert on failure
+        if: steps.fetch.outputs.rc != '0'
+        run: |
+          reason="$(grep -E '^FAILED|^ERROR' "$RUNNER_TEMP/fetch.log" | tail -4 | sed 's/%/%25/g' | tr '\n' ' ' | cut -c1-900)"
+          echo "::error title=layoffs_fetch exited ${{ steps.fetch.outputs.rc }}::$reason"
+          exit 1

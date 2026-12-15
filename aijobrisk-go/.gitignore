@@ -11,6 +11,8 @@
 /data/*
 # blog 内容进 git（由 scripts/build_blog.py 从 content/blog/*.md 烘焙；有版本、无需 rsync）
 !/data/blog/
+# 裁员雷达数据进 git（由 GitHub Actions 的 scripts/layoffs_fetch.py 每天写入；与博客同一镜像同步上线）
+!/data/layoffs/
 # 数据部署打包（由 data/ 现打，随 upload-data.sh rsync；勿入库）
 /data.zip
 

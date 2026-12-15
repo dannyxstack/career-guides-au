@@ -142,6 +142,16 @@ func Router(site string) http.Handler {
 				OutlookCountry(w, ctx, seg[1])
 				return
 			}
+		case "layoffs":
+			// 裁员雷达仅英文（同 blog）：带语言前缀 301 回 /layoffs。
+			if ctx.Loc != "en" {
+				http.Redirect(w, r, ctx.Bare+ctx.Query, http.StatusMovedPermanently)
+				return
+			}
+			if len(seg) == 1 {
+				Layoffs(w, ctx)
+				return
+			}
 		case "insights":
 			if len(seg) == 1 {
 				Insights(w, ctx)

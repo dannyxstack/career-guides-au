@@ -160,6 +160,7 @@ func Load(dir string) error {
 	}
 	loadAdoption() // best-effort：缺文件则采纳率图不显示
 	loadBlog()     // best-effort：缺文件则 blog 板块不显示
+	loadLayoffs()  // best-effort：缺文件则裁员雷达显示「暂无数据」
 	if err := loadDicts(); err != nil {
 		return err
 	}

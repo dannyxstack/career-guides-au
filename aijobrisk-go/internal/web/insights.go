@@ -27,6 +27,13 @@ func Insights(w http.ResponseWriter, ctx *Ctx) {
 		Ctx: ctx,
 		Cards: []insightCard{
 			{
+				Title:  "Layoff tracker",
+				Desc:   "Who is cutting jobs right now: company layoffs in the news and official US WARN notices, updated daily, with AI-linked cuts flagged.",
+				Href:   "/layoffs", // 仅英文板块：不加语言前缀
+				Icon:   "fa-satellite-dish",
+				Accent: "high",
+			},
+			{
 				Title:  data.Tr("AI job loss by 2030", ctx.CL),
 				Desc:   data.Tr("How many jobs AI could displace by 2030 — a transparent low/mid/high scenario across countries and occupations.", ctx.CL),
 				Href:   ctx.WithL("/ai-job-loss-2030"),

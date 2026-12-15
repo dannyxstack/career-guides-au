@@ -1,0 +1,255 @@
+{{ define "content" -}}
+<div class="container lo-wrap">
+  <p class="lo-kicker"><i class="fas fa-satellite-dish"></i> Layoff radar{{ if .Updated }} &middot; updated {{ .Updated }}{{ end }}</p>
+  <h1>Layoff tracker: who is cutting jobs right now</h1>
+  <p class="lo-lead">Company job cuts reported in the news worldwide, plus official US WARN layoff notices
+  from {{ .WarnStates }}. Refreshed automatically every day &mdash; and we flag the layoffs that are
+  explicitly linked to <strong>AI or automation</strong>.</p>
+
+  {{ if not .HasData }}
+  <p class="lo-empty">The layoff radar has no data yet. Please check back soon.</p>
+  {{ else }}
+
+  <div class="lo-kpis">
+    <div class="lo-kpi">
+      <div class="lo-k">Layoffs in the news</div>
+      <div class="lo-v">{{ comma .NewsEvents.Value }}</div>
+      <div class="lo-s">companies, last {{ .KPIDays }} days{{ template "lo_delta" .NewsEvents }}</div>
+    </div>
+    <div class="lo-kpi ai">
+      <div class="lo-k">Linked to AI</div>
+      <div class="lo-v">{{ .AIShare }}%</div>
+      <div class="lo-s">{{ comma .AI.Value }} of those layoffs explicitly cite AI or automation</div>
+    </div>
+    <div class="lo-kpi">
+      <div class="lo-k">US WARN notices</div>
+      <div class="lo-v">{{ comma .WarnNotices.Value }}</div>
+      <div class="lo-s">CA, TX &amp; WA, last {{ .KPIDays }} days</div>
+    </div>
+    <div class="lo-kpi">
+      <div class="lo-k">Workers in WARN notices</div>
+      <div class="lo-v">{{ comma .WarnWorkers.Value }}</div>
+      <div class="lo-s">last {{ .KPIDays }} days, as filed</div>
+    </div>
+  </div>
+
+  <div class="lo-charts">
+    <figure class="lo-chart">
+      <figcaption>Workers in US WARN notices, per week</figcaption>
+      <div class="lo-bars" role="img" aria-label="Weekly workers in WARN notices, last {{ len .WarnWeeks }} weeks">
+        {{ range .WarnWeeks }}<div class="lo-bar" title="Week of {{ .Label }}: {{ comma .Value }} workers in {{ .Events }} notices"><span style="height: {{ .H }}%"></span></div>{{ end }}
+      </div>
+      <div class="lo-axis"><span>{{ (index .WarnWeeks 0).Label }}</span><span>this week</span></div>
+    </figure>
+    <figure class="lo-chart">
+      <figcaption>Company layoffs reported in the news, per week</figcaption>
+      <div class="lo-bars news" role="img" aria-label="Weekly layoffs in the news, last {{ len .NewsWeeks }} weeks">
+        {{ range .NewsWeeks }}<div class="lo-bar" title="Week of {{ .Label }}: {{ .Value }} companies"><span style="height: {{ .H }}%"></span></div>{{ end }}
+      </div>
+      <div class="lo-axis"><span>{{ (index .NewsWeeks 0).Label }}</span><span>this week</span></div>
+    </figure>
+  </div>
+  <p class="lo-note">The current week is partial. WARN notices reach state lists days to weeks after they are filed,
+  so the latest weeks fill in over time. News tracking started in December 2026; earlier weeks of the news chart are incomplete.</p>
+
+  <div class="lo-dists">
+    <section>
+      <h2>By industry <small>last {{ .WindowDays }} days</small></h2>
+      {{ range .Sectors }}<div class="lo-dist">
+        <a href="{{ .Href }}">{{ .Name }}</a>
+        <span class="lo-track"><span style="width: {{ .W }}%"></span></span>
+        <span class="lo-n">{{ .Events }}</span>
+      </div>{{ end }}
+    </section>
+    <section>
+      <h2>By country <small>last {{ .WindowDays }} days</small></h2>
+      {{ range .Countries }}<div class="lo-dist">
+        <span>{{ .Name }}</span>
+        <span class="lo-track"><span style="width: {{ .W }}%"></span></span>
+        <span class="lo-n">{{ .Events }}</span>
+      </div>{{ end }}
+      <p class="lo-note">US counts include WARN notices, which cover only three states.</p>
+    </section>
+  </div>
+
+  <h2 id="latest">Latest layoffs</h2>
+  <div class="lo-filters">
+    <input type="search" id="lo-q" placeholder="Search company" aria-label="Search company">
+    <select id="lo-src" aria-label="Source">
+      <option value="">All sources</option>
+      <option value="news">News reports</option>
+      <option value="warn">US WARN notices</option>
+    </select>
+    <select id="lo-cc" aria-label="Country">
+      <option value="">All countries</option>
+      {{ range .CountryOpts }}<option value="{{ .Key }}">{{ .Name }}</option>{{ end }}
+    </select>
+    <select id="lo-sec" aria-label="Industry">
+      <option value="">All industries</option>
+      {{ range .SectorOpts }}<option value="{{ .Key }}">{{ .Name }}</option>{{ end }}
+    </select>
+    <label class="lo-chk"><input type="checkbox" id="lo-ai"> AI-linked only</label>
+    <span class="lo-count" id="lo-count">{{ comma .NRows }} layoffs</span>
+  </div>
+
+  <div class="lo-list" id="lo-list">
+    {{ range .Rows }}<div class="lo-row">
+      <div class="lo-date">{{ .D }}</div>
+      <div class="lo-main">
+        <div class="lo-co">{{ .C }}{{ if .AI }} <span class="lo-tag ai">AI</span>{{ end }}{{ if eq .Src "warn" }} <span class="lo-tag warn">WARN</span>{{ end }}{{ if .Cl }} <span class="lo-tag">closure</span>{{ end }}</div>
+        <div class="lo-meta">{{ .CN }}{{ if .Loc }} &middot; {{ .Loc }}{{ end }}{{ if .SN }} &middot; <a href="{{ .SH }}">{{ .SN }}</a>{{ end }}</div>
+        <div class="lo-src"><a href="{{ .U }}" rel="nofollow noopener" target="_blank">{{ .T }}</a>{{ if .Pub }} &mdash; {{ .Pub }}{{ end }}{{ if .More }} <span class="lo-more">+{{ .More }} more</span>{{ end }}</div>
+      </div>
+      <div class="lo-num">{{ if .N }}{{ comma .N }}<small>jobs</small>{{ else if .P }}{{ .P }}<small>of staff</small>{{ else }}<span class="lo-na">n/a</span>{{ end }}</div>
+    </div>{{ end }}
+  </div>
+  <button type="button" class="lo-btn" id="lo-more-btn" hidden>Show more</button>
+
+  <section class="lo-method">
+    <h2>How this tracker works</h2>
+    <ul>
+      <li><strong>US WARN notices</strong> are official filings employers must make before large layoffs or closures.
+      We read them from {{ .WarnStates }} state labour departments. Counts are as filed; one company filing for several
+      sites on the same day is shown once.</li>
+      <li><strong>News reports</strong> come from headlines in the US, UK, Australia, Canada, Ireland and New Zealand
+      editions of Google News. An automated check keeps only headlines that name an employer cutting jobs; a job count
+      is shown only when the headline itself states it, and the linked headline is the one that states it.</li>
+      <li><strong>&ldquo;AI-linked&rdquo;</strong> means the headline itself ties the cuts to AI or automation. It does
+      not mean we judged AI to be the real cause.</li>
+      <li>News and WARN figures are reported separately and never added together, because the same layoff can appear in both.
+      Figures are as reported and may be revised. Spotted an error? Email
+      <a href="mailto:contact@aijobrisk.com">contact@aijobrisk.com</a>.</li>
+    </ul>
+    <p>Want to know how exposed your own job is? <a href="{{ .WithL "/" }}">Look up your occupation</a> or see
+    <a href="{{ .WithL "/ai-job-loss-2030" }}">how many jobs AI could replace by 2030</a>.</p>
+  </section>
+  {{ end }}
+</div>
+
+<style>
+  .lo-wrap { max-width: 1040px; padding: 26px 0 48px; }
+  .lo-kicker { color: var(--risk-high); font-weight: 700; font-size: .9rem; margin: 0 0 6px; }
+  .lo-wrap h1 { font-size: 2rem; margin: 0 0 10px; }
+  .lo-lead { color: var(--text-muted); font-size: 1.05rem; line-height: 1.6; margin: 0 0 22px; max-width: 760px; }
+  .lo-empty { padding: 30px; border: 1px dashed var(--line); border-radius: 14px; text-align: center; color: var(--text-muted); }
+  .lo-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
+  .lo-kpi { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; background: var(--surface); }
+  .lo-kpi.ai { background: var(--risk-high-bg); border-color: transparent; }
+  .lo-k { font-size: .85rem; color: var(--text-muted); font-weight: 600; }
+  .lo-v { font-size: 1.9rem; font-weight: 800; margin: 4px 0 2px; color: var(--text-strong); }
+  .lo-kpi.ai .lo-v { color: var(--risk-high); }
+  .lo-s { font-size: .82rem; color: var(--text-muted); line-height: 1.4; }
+  .lo-d { font-weight: 700; white-space: nowrap; }
+  .lo-d.up { color: var(--risk-high); } .lo-d.down { color: var(--risk-low); }
+  .lo-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .lo-chart { margin: 0; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--surface); }
+  .lo-chart figcaption { font-weight: 700; font-size: .92rem; margin-bottom: 10px; }
+  .lo-bars { display: flex; align-items: flex-end; gap: 4px; height: 130px; }
+  .lo-bar { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+  .lo-bar span { display: block; width: 100%; min-height: 2px; background: var(--risk-high); border-radius: 3px 3px 0 0; opacity: .85; }
+  .lo-bars.news .lo-bar span { background: var(--brand); }
+  .lo-bar:last-child span { opacity: .45; }
+  .lo-axis { display: flex; justify-content: space-between; font-size: .75rem; color: var(--text-muted); margin-top: 6px; }
+  .lo-note { font-size: .82rem; color: var(--text-muted); margin: 8px 0 0; }
+  .lo-dists { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 26px 0 8px; }
+  .lo-wrap h2 { font-size: 1.3rem; margin: 26px 0 12px; }
+  .lo-dists h2 { margin-top: 0; }
+  .lo-wrap h2 small { font-size: .8rem; font-weight: 500; color: var(--text-muted); margin-left: 6px; }
+  .lo-dist { display: grid; grid-template-columns: 200px 1fr 36px; align-items: center; gap: 10px; font-size: .9rem; padding: 3px 0; }
+  .lo-dist > a, .lo-dist > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lo-track { height: 8px; background: var(--bg-soft); border-radius: 4px; overflow: hidden; }
+  .lo-track span { display: block; height: 100%; background: var(--brand); border-radius: 4px; }
+  .lo-n { text-align: right; font-weight: 700; }
+  .lo-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .lo-filters input[type=search], .lo-filters select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); color: inherit; font: inherit; font-size: .9rem; }
+  .lo-filters input[type=search] { min-width: 180px; }
+  .lo-chk { font-size: .9rem; display: inline-flex; gap: 6px; align-items: center; }
+  .lo-count { margin-left: auto; font-size: .85rem; color: var(--text-muted); }
+  .lo-list { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); }
+  .lo-row { display: grid; grid-template-columns: 96px 1fr 110px; gap: 14px; padding: 12px 16px; border-top: 1px solid var(--line); align-items: start; }
+  .lo-row:first-child { border-top: 0; }
+  .lo-date { font-size: .82rem; color: var(--text-muted); font-variant-numeric: tabular-nums; padding-top: 2px; }
+  .lo-co { font-weight: 700; color: var(--text-strong); }
+  .lo-meta { font-size: .84rem; color: var(--text-muted); margin-top: 2px; }
+  .lo-src { font-size: .84rem; margin-top: 4px; line-height: 1.45; overflow-wrap: anywhere; }
+  .lo-src a { color: var(--text-body); text-decoration: underline; text-decoration-color: var(--line); }
+  .lo-more { color: var(--text-muted); }
+  .lo-num { text-align: right; font-weight: 800; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+  .lo-num small { display: block; font-size: .72rem; font-weight: 500; color: var(--text-muted); }
+  .lo-na { font-size: .85rem; font-weight: 500; color: var(--text-muted); }
+  .lo-tag { display: inline-block; font-size: .68rem; font-weight: 700; padding: 1px 6px; border-radius: 6px;
+    background: var(--bg-soft); color: var(--text-muted); vertical-align: 2px; text-transform: uppercase; letter-spacing: .03em; }
+  .lo-tag.ai { background: var(--risk-high-bg); color: var(--risk-high); }
+  .lo-tag.warn { background: var(--slate-bg); color: var(--slate-fg); }
+  .lo-btn { display: block; margin: 14px auto 0; padding: 8px 20px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--surface); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+  .lo-method { margin-top: 30px; font-size: .92rem; line-height: 1.6; color: var(--text-body); }
+  .lo-method ul { padding-left: 20px; }
+  .lo-method li { margin-bottom: 8px; }
+  @media (max-width: 860px) { .lo-kpis { grid-template-columns: 1fr 1fr; } .lo-charts, .lo-dists { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) {
+    .lo-row { grid-template-columns: 1fr auto; }
+    .lo-date { grid-column: 1 / -1; padding: 0; }
+    .lo-dist { grid-template-columns: 140px 1fr 30px; }
+    .lo-count { margin-left: 0; width: 100%; }
+  }
+</style>
+<script type="application/json" id="lo-data">{{ .RowsJSON }}</script>
+<script>
+(function(){
+ var R = [];
+ try { R = JSON.parse(document.getElementById('lo-data').textContent || '[]'); } catch(e){}
+ var list = document.getElementById('lo-list'), btn = document.getElementById('lo-more-btn');
+ var q = document.getElementById('lo-q'), src = document.getElementById('lo-src'), cc = document.getElementById('lo-cc'),
+     sec = document.getElementById('lo-sec'), ai = document.getElementById('lo-ai'), cnt = document.getElementById('lo-count');
+ if (!list || !q) return;
+ var nf = new Intl.NumberFormat('en-US'), PAGE = 60, shown = PAGE, cur = R;
+ function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+ function tag(t, cls){ var s = el('span', 'lo-tag' + (cls ? ' ' + cls : ''), t); return s; }
+ function row(r){
+  var d = el('div', 'lo-row');
+  d.appendChild(el('div', 'lo-date', r.d));
+  var m = el('div', 'lo-main'), co = el('div', 'lo-co', r.c);
+  if (r.a) { co.appendChild(document.createTextNode(' ')); co.appendChild(tag('AI', 'ai')); }
+  if (r.src === 'warn') { co.appendChild(document.createTextNode(' ')); co.appendChild(tag('WARN', 'warn')); }
+  if (r.cl) { co.appendChild(document.createTextNode(' ')); co.appendChild(tag('closure')); }
+  m.appendChild(co);
+  var meta = el('div', 'lo-meta', r.cn + (r.l ? ' · ' + r.l : ''));
+  if (r.sn) { meta.appendChild(document.createTextNode(' · ')); var a = el('a', null, r.sn); a.href = r.sh; meta.appendChild(a); }
+  m.appendChild(meta);
+  var s = el('div', 'lo-src'), l = el('a', null, r.t); l.href = r.u; l.rel = 'nofollow noopener'; l.target = '_blank';
+  s.appendChild(l);
+  if (r.pub) s.appendChild(document.createTextNode(' — ' + r.pub));
+  if (r.m) { s.appendChild(document.createTextNode(' ')); s.appendChild(el('span', 'lo-more', '+' + r.m + ' more')); }
+  m.appendChild(s); d.appendChild(m);
+  var n = el('div', 'lo-num');
+  if (r.n) { n.textContent = nf.format(r.n); n.appendChild(el('small', null, 'jobs')); }
+  else if (r.p) { n.textContent = r.p; n.appendChild(el('small', null, 'of staff')); }
+  else n.appendChild(el('span', 'lo-na', 'n/a'));
+  d.appendChild(n);
+  return d;
+ }
+ function draw(){
+  var f = document.createDocumentFragment();
+  for (var i = 0; i < Math.min(shown, cur.length); i++) f.appendChild(row(cur[i]));
+  list.replaceChildren(f);
+  btn.hidden = cur.length <= shown;
+  cnt.textContent = nf.format(cur.length) + (cur.length === 1 ? ' layoff' : ' layoffs');
+ }
+ function apply(){
+  var t = q.value.trim().toLowerCase(), s = src.value, c = cc.value, k = sec.value, onlyAI = ai.checked;
+  cur = R.filter(function(r){
+   return (!t || r.c.toLowerCase().indexOf(t) >= 0) && (!s || r.src === s) && (!c || r.cc === c) &&
+          (!k || r.s === k) && (!onlyAI || r.a);
+  });
+  shown = PAGE; draw();
+ }
+ [q, src, cc, sec, ai].forEach(function(x){ x.addEventListener(x === q ? 'input' : 'change', apply); });
+ btn.addEventListener('click', function(){ shown += PAGE; draw(); });
+ btn.hidden = R.length <= PAGE;
+})();
+</script>
+{{- end }}
+
+{{ define "lo_delta" }}{{ if .HasDelta }} &middot; <span class="lo-d {{ if .Up }}up{{ else }}down{{ end }}">{{ if .Up }}&uarr;{{ else }}&darr;{{ end }} {{ .DeltaPct }}%</span> vs prior{{ end }}{{ end }}

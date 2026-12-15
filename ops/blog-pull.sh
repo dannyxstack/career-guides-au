@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # 服务器端博客同步：拉取 GitHub Actions 自动发布的文章，热重载到运行中的站点。
+# 同一个镜像也承载裁员雷达数据（aijobrisk-go/data/layoffs，GitHub Actions 每天更新），
+# 一次同步、一次重载；Go 自动在镜像的同级目录找到它，无需新增环境变量。
 #
 # 设计：用一个**独立的稀疏镜像**（只检出 aijobrisk-go/data/blog 与 static/blog），
 # Go 通过 AIJOBRISK_BLOG_DIR / AIJOBRISK_BLOG_STATIC_DIR 直接读镜像。线上代码目录完全不碰——
@@ -13,7 +15,7 @@
 #   blog-pull.sh --force                                # 跳过防误删检查 / 无新提交也重载
 #
 # 退出码：0 成功或无事可做｜1 环境/配置错误｜2 已同步但重载失败（需重启服务）｜
-#         4 防误删检查拒绝（新 index 的文章数骤降）
+#         4 防误删检查拒绝（新 index 的文章数 / 裁员事件数骤降）
 
 set -euo pipefail
 
@@ -22,8 +24,9 @@ BRANCH="${BRANCH:-main}"
 RELOAD_URL="${RELOAD_URL:-http://127.0.0.1:4332/internal/reload-blog}"
 ENV_FILE="${ENV_FILE:-/opt/career-guides-au/aijobrisk-go/.env}"
 MIN_KEEP_PCT="${MIN_KEEP_PCT:-50}"   # 新 index 文章数低于现有的 50% 视为异常（误删 / 坏提交）
-PATHS=(aijobrisk-go/data/blog aijobrisk-go/static/blog)
+PATHS=(aijobrisk-go/data/blog aijobrisk-go/static/blog aijobrisk-go/data/layoffs)
 INDEX=aijobrisk-go/data/blog/index.json
+LAYOFF_INDEX=aijobrisk-go/data/layoffs/index.json
 MARK="$MIRROR/.git/aijobrisk-blog-mirror"
 
 say() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
@@ -105,11 +108,20 @@ fi
 # 只对本脚本建的镜像 reset --hard，避免误指到线上代码仓库时抹掉本地改动。
 [ -f "$MARK" ] || die 1 "$MIRROR 不是博客镜像（缺 $MARK）。先运行：$0 --init <仓库地址>"
 
+# 老镜像只检出了博客两个目录：检出清单与 PATHS 不一致时补齐（幂等，一致时不动）。
+want="$(printf '%s\n' "${PATHS[@]}" | sort)"
+have="$(git -C "$MIRROR" sparse-checkout list 2>/dev/null | sort)"
+if [ "$want" != "$have" ]; then
+  say "更新稀疏检出清单：${PATHS[*]}"
+  [ "$DRY" = 1 ] || git -C "$MIRROR" sparse-checkout set "${PATHS[@]}"
+  FORCE_RELOAD=1
+fi
+
 git -C "$MIRROR" fetch --quiet --depth=1 origin "$BRANCH"
 old="$(git -C "$MIRROR" rev-parse HEAD)"
 new="$(git -C "$MIRROR" rev-parse FETCH_HEAD)"
 
-if [ "$old" = "$new" ] && [ "$FORCE" = 0 ]; then
+if [ "$old" = "$new" ] && [ "$FORCE" = 0 ] && [ "${FORCE_RELOAD:-0}" = 0 ]; then
   SYNC_OK=1
   exit 0   # 无新提交，静默退出（cron 每 10 分钟跑，不刷日志）
 fi
@@ -124,6 +136,20 @@ say "新提交 ${old:0:8} -> ${new:0:8}：index.json 文章数 $oldn -> $newn"
 
 if [ "$FORCE" = 0 ] && [ "$oldn" -gt 0 ] && [ $((newn * 100)) -lt $((oldn * MIN_KEEP_PCT)) ]; then
   die 4 "文章数骤降（$oldn -> $newn，低于 ${MIN_KEEP_PCT}%），疑似误删或坏提交，拒绝同步。确认无误后用 --force"
+fi
+
+# 裁员雷达同样防误删：事件数（index.json 的 total）骤降则拒绝。
+# 旧提交里还没有雷达数据（首次上线）时跳过；新提交里 index 丢了而旧的有，视为坏提交。
+count_layoffs() {
+  git -C "$MIRROR" show "$1:$LAYOFF_INDEX" 2>/dev/null \
+    | python3 -c 'import json,sys; print(int(json.load(sys.stdin).get("total", 0)))' 2>/dev/null
+}
+if oldl="$(count_layoffs "$old")"; then
+  newl="$(count_layoffs "$new")" || die 4 "新提交 ${new:0:8} 缺少或损坏 $LAYOFF_INDEX（旧提交有），拒绝同步"
+  [ "$oldl" = "$newl" ] || say "裁员事件数 $oldl -> $newl"
+  if [ "$FORCE" = 0 ] && [ "$oldl" -gt 0 ] && [ $((newl * 100)) -lt $((oldl * MIN_KEEP_PCT)) ]; then
+    die 4 "裁员事件数骤降（$oldl -> $newl，低于 ${MIN_KEEP_PCT}%），疑似误删或坏提交，拒绝同步。确认无误后用 --force"
+  fi
 fi
 
 if [ "$DRY" = 1 ]; then

@@ -1,0 +1,36 @@
+{
+ "months": [
+  "2026-12",
+  "2026-11",
+  "2026-10",
+  "2026-09",
+  "2026-08"
+ ],
+ "sources": {
+  "news": {
+   "added": 77,
+   "items": 367,
+   "judge_failed": 0,
+   "judged": 307,
+   "last_ok": "2026-12-12",
+   "merged": 115
+  },
+  "warn-CA": {
+   "events_in_window": 233,
+   "last_ok": "2026-12-12",
+   "rows": 655
+  },
+  "warn-TX": {
+   "events_in_window": 32,
+   "last_ok": "2026-12-12",
+   "rows": 34
+  },
+  "warn-WA": {
+   "events_in_window": 15,
+   "last_ok": "2026-12-12",
+   "rows": 15
+  }
+ },
+ "total": 357,
+ "updated": "2026-12-12T13:50:22Z"
+}

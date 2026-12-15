@@ -57,7 +57,7 @@ func fromLoopback(r *http.Request) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// ReloadBlogHandler 重读 data/blog/ 并原子替换；返回可见/定时文章统计。
+// ReloadBlogHandler 重读 data/blog/ 与 data/layoffs/ 并原子替换；返回统计。
 func ReloadBlogHandler(w http.ResponseWriter, r *http.Request) {
 	token := reloadToken()
 	if token == "" || r.Method != http.MethodPost || viaProxy(r) || !fromLoopback(r) ||
@@ -68,15 +68,22 @@ func ReloadBlogHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	st, err := data.ReloadBlog()
+	// 裁员雷达与博客同一个镜像、同一次同步：一并重载。它失败不影响博客结果，只记日志。
+	ls, lerr := data.ReloadLayoffs()
+	if lerr != nil {
+		log.Printf("[layoffs] %v", lerr)
+	} else {
+		log.Printf("[layoffs] reloaded: total=%d latest=%s updated=%s", ls.Total, ls.Latest, ls.Updated)
+	}
 	if err != nil {
 		log.Printf("[blog] reload failed: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
-		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error(), "layoffs": ls})
 		return
 	}
 	log.Printf("[blog] reloaded: total=%d visible=%d scheduled=%d next=%q (day %s UTC)",
 		st.Total, st.Visible, st.Scheduled, st.Next, st.Day)
-	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "stats": st})
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "stats": st, "layoffs": ls})
 }
 
 // NoListing 禁止目录列表：/static/blog/ 的目录页会列出所有头图文件名，
