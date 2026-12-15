@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"net/http"
 	"sort"
@@ -86,6 +87,15 @@ type layoffRow struct {
 	More int    `json:"m,omitempty"` // 其余来源数
 }
 
+// layoffMonth 年度视图的一个月：WARN 人数与新闻公司数（其中明确提到 AI 的另计）。
+type layoffMonth struct {
+	Label                   string // "Jan"
+	WarnWorkers, WarnEvents int
+	News, NewsAI            int
+	HW, HN, HAI             int // 柱高百分比（HAI 为柱内 AI 部分占比）
+	Partial                 bool
+}
+
 // LayoffsVM /layoffs。
 type LayoffsVM struct {
 	*Ctx
@@ -102,6 +112,11 @@ type LayoffsVM struct {
 	CountryOpts, SectorOpts     []layoffDistRow
 	WarnStates                  string
 	WindowDays, KPIDays         int
+	// 年度视图（当年 1 月 1 日至今，按月）
+	Year                              int
+	Months                            []layoffMonth
+	YearNews, YearNewsAI, YearAIShare int
+	YearWarnEvents, YearWarnWorkers   int
 }
 
 func sectorName(id string) string {
@@ -255,6 +270,57 @@ func Layoffs(w http.ResponseWriter, ctx *Ctx) {
 	}
 	scale(vm.WarnWeeks)
 	scale(vm.NewsWeeks)
+
+	// 年度视图：当年 1 月起逐月。新闻按公司计数（同一裁员的后续报道已在数据侧合并），不加总人数：
+	// 新闻里的人数口径不一（全球计划、多年目标），加总会误导。
+	vm.Year = today.Year()
+	mi := map[string]int{}
+	for m := time.January; m <= today.Month(); m++ {
+		mt := time.Date(vm.Year, m, 1, 0, 0, 0, 0, time.UTC)
+		mi[mt.Format("2006-01")] = len(vm.Months)
+		vm.Months = append(vm.Months, layoffMonth{Label: mt.Format("Jan"), Partial: m == today.Month()})
+	}
+	for _, e := range data.LayoffsSince(fmt.Sprintf("%d-01-01", vm.Year)) {
+		if len(e.Date) < 7 || e.Date >= tomorrow {
+			continue
+		}
+		i, ok := mi[e.Date[:7]]
+		if !ok {
+			continue
+		}
+		if e.Src == "warn" {
+			vm.Months[i].WarnWorkers += e.Count
+			vm.Months[i].WarnEvents++
+			vm.YearWarnWorkers += e.Count
+			vm.YearWarnEvents++
+		} else {
+			vm.Months[i].News++
+			vm.YearNews++
+			if e.AI {
+				vm.Months[i].NewsAI++
+				vm.YearNewsAI++
+			}
+		}
+	}
+	if vm.YearNews > 0 {
+		vm.YearAIShare = (vm.YearNewsAI*100 + vm.YearNews/2) / vm.YearNews
+	}
+	mxW, mxN := 0, 0
+	for _, m := range vm.Months {
+		mxW, mxN = max(mxW, m.WarnWorkers), max(mxN, m.News)
+	}
+	for i := range vm.Months {
+		m := &vm.Months[i]
+		if mxW > 0 {
+			m.HW = m.WarnWorkers * 100 / mxW
+		}
+		if mxN > 0 {
+			m.HN = m.News * 100 / mxN
+		}
+		if m.News > 0 {
+			m.HAI = m.NewsAI * 100 / m.News // 柱内占比：AI 部分画在该月柱子的底部
+		}
+	}
 
 	// 列表与分布（近 90 天）
 	secAgg := map[string]*layoffDistRow{}

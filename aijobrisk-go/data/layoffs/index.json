@@ -4,33 +4,40 @@
   "2026-11",
   "2026-10",
   "2026-09",
-  "2026-08"
+  "2026-08",
+  "2026-07",
+  "2026-06",
+  "2026-05",
+  "2026-04",
+  "2026-03",
+  "2026-02",
+  "2026-01"
  ],
  "sources": {
   "news": {
-   "added": 77,
-   "items": 367,
+   "added": 2850,
+   "items": 13882,
    "judge_failed": 0,
-   "judged": 307,
-   "last_ok": "2026-12-12",
-   "merged": 115
+   "judged": 10850,
+   "last_ok": "2026-12-15",
+   "merged": 4428
   },
   "warn-CA": {
-   "events_in_window": 233,
-   "last_ok": "2026-12-12",
+   "events_in_window": 309,
+   "last_ok": "2026-12-15",
    "rows": 655
   },
   "warn-TX": {
-   "events_in_window": 32,
-   "last_ok": "2026-12-12",
-   "rows": 34
+   "events_in_window": 114,
+   "last_ok": "2026-12-15",
+   "rows": 123
   },
   "warn-WA": {
-   "events_in_window": 15,
-   "last_ok": "2026-12-12",
-   "rows": 15
+   "events_in_window": 144,
+   "last_ok": "2026-12-15",
+   "rows": 150
   }
  },
- "total": 357,
- "updated": "2026-12-12T13:50:22Z"
+ "total": 3538,
+ "updated": "2026-12-15T15:19:30Z"
 }

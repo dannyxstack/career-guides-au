@@ -50,7 +50,34 @@
     </figure>
   </div>
   <p class="lo-note">The current week is partial. WARN notices reach state lists days to weeks after they are filed,
-  so the latest weeks fill in over time. News tracking started in December 2026; earlier weeks of the news chart are incomplete.</p>
+  so the latest weeks fill in over time.</p>
+
+  {{ if .YearNews }}
+  <section class="lo-year" id="year">
+    <h2>{{ .Year }} so far <small>January to today, by month</small></h2>
+    <p class="lo-year-sum">{{ comma .YearNews }} company layoffs in the news, <strong>{{ .YearAIShare }}%</strong> of them ({{ comma .YearNewsAI }})
+      explicitly linked to AI or automation · {{ comma .YearWarnEvents }} US WARN notices covering {{ comma .YearWarnWorkers }} workers.</p>
+    <div class="lo-charts">
+      <figure class="lo-chart">
+        <figcaption>Company layoffs in the news, per month <span class="lo-legend"><i class="ai"></i>linked to AI</span></figcaption>
+        <div class="lo-bars lo-months news" role="img" aria-label="Company layoffs in the news per month in {{ .Year }}">
+          {{ range .Months }}<div class="lo-bar{{ if .Partial }} partial{{ end }}" title="{{ .Label }}: {{ .News }} companies, {{ .NewsAI }} linked to AI{{ if .Partial }} (month so far){{ end }}"><span style="height: {{ .HN }}%"><b style="height: {{ .HAI }}%"></b></span></div>{{ end }}
+        </div>
+        <div class="lo-axis lo-maxis">{{ range .Months }}<span>{{ .Label }}</span>{{ end }}</div>
+      </figure>
+      <figure class="lo-chart">
+        <figcaption>Workers in US WARN notices, per month</figcaption>
+        <div class="lo-bars lo-months" role="img" aria-label="Workers in US WARN notices per month in {{ .Year }}">
+          {{ range .Months }}<div class="lo-bar{{ if .Partial }} partial{{ end }}" title="{{ .Label }}: {{ comma .WarnWorkers }} workers in {{ .WarnEvents }} notices{{ if .Partial }} (month so far){{ end }}"><span style="height: {{ .HW }}%"></span></div>{{ end }}
+        </div>
+        <div class="lo-axis lo-maxis">{{ range .Months }}<span>{{ .Label }}</span>{{ end }}</div>
+      </figure>
+    </div>
+    <p class="lo-note">News counts companies, not workers: a company's follow-up coverage of the same cuts is counted once.
+      Head-counts in the news mix global plans and multi-year targets, so we do not add them up. WARN covers
+      California, Texas and Washington only. The current month is partial.</p>
+  </section>
+  {{ end }}
 
   <div class="lo-dists">
     <section>
@@ -149,6 +176,16 @@
   .lo-bar span { display: block; width: 100%; min-height: 2px; background: var(--risk-high); border-radius: 3px 3px 0 0; opacity: .85; }
   .lo-bars.news .lo-bar span { background: var(--brand); }
   .lo-bar:last-child span { opacity: .45; }
+  .lo-year { margin-top: 30px; }
+  .lo-year-sum { margin: 0 0 14px; color: var(--text-muted); }
+  .lo-months .lo-bar span { position: relative; }
+  .lo-months .lo-bar:last-child span { opacity: .85; }
+  .lo-months .lo-bar.partial span { opacity: .45; }
+  .lo-months .lo-bar span b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--risk-high); border-radius: 0; }
+  .lo-maxis { display: flex; gap: 4px; justify-content: stretch; }
+  .lo-maxis span { flex: 1; text-align: center; font-size: .72rem; }
+  .lo-legend { font-weight: 400; font-size: .78rem; color: var(--text-muted); margin-left: 8px; white-space: nowrap; }
+  .lo-legend i.ai { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--risk-high); margin-right: 4px; vertical-align: -1px; }
   .lo-axis { display: flex; justify-content: space-between; font-size: .75rem; color: var(--text-muted); margin-top: 6px; }
   .lo-note { font-size: .82rem; color: var(--text-muted); margin: 8px 0 0; }
   .lo-dists { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 26px 0 8px; }

@@ -32,6 +32,7 @@ Usage:
   python -m scripts.layoffs_fetch                 # daily run
   python -m scripts.layoffs_fetch --news-days 7   # backfill a week of news
   python -m scripts.layoffs_fetch --no-llm        # WARN only (no DeepSeek key)
+  python -m scripts.layoffs_fetch --since 2026-01-01   # deep backfill: WARN + news, week by week
 """
 import argparse
 import datetime as dt
@@ -58,6 +59,12 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 WARN_WINDOW_DAYS = 120      # WARN rows older than this (by notice date) are not re-read
 NEWS_MERGE_DAYS = 10
 SEEN_KEEP_DAYS = 45
+SINCE = None                # --since: backfill start date (overrides WARN_WINDOW_DAYS)
+
+
+def window_start():
+    """First notice date we keep: --since, else today - WARN_WINDOW_DAYS."""
+    return SINCE or (today() - dt.timedelta(days=WARN_WINDOW_DAYS)).isoformat()
 
 SECTORS = ["admin-support", "government", "education", "other-services", "professional",
            "manufacturing", "wholesale", "retail", "health", "construction", "management",
@@ -153,10 +160,46 @@ def to_int(v):
 
 # ---------------------------------------------------------------- WARN sources
 
+CA_PAGE = "https://edd.ca.gov/en/jobs_and_training/Layoff_Services_WARN"
+
+
+def warn_ca_pdf(url):
+    """Rows from an EDD past-year WARN report (PDF; only the current fiscal year is xlsx).
+    Used by backfills reaching before the xlsx. The PDF has no industry column (sectors
+    are classified like WA/TX) and its address has no reliable city split."""
+    import pdfplumber
+    r = requests.get(url, headers=UA, timeout=120)
+    r.raise_for_status()
+    rows, hdr = [], None
+    with pdfplumber.open(io.BytesIO(r.content)) as pdf:
+        for pg in pdf.pages:
+            for tb in pg.extract_tables():
+                for cells in tb:
+                    cells = [re.sub(r"\s+", " ", c or "").strip() for c in cells]
+                    low = [c.lower() for c in cells]
+                    if "company" in low and any(x.startswith("no. of") for x in low):
+                        hdr = low
+                        continue
+                    if hdr is None or len(cells) != len(hdr):
+                        continue
+                    rec = dict(zip(hdr, cells))
+                    comp = clean_company(rec.get("company", ""))
+                    if not comp or not re.match(r"\d{1,2}/\d{1,2}/\d{4}$", rec.get("notice date", "")):
+                        continue
+                    rows.append({
+                        "region": "CA", "company": comp,
+                        "date": to_date(rec.get("notice date")), "eff": to_date(rec.get("effective date")),
+                        "count": to_int(rec.get("no. of employees")), "city": "",
+                        "closure": "closure" in rec.get("layoff/closure type", "").lower(), "sector": "",
+                    })
+    if hdr is None:
+        raise RuntimeError("CA: no WARN table in " + url)
+    return rows
+
+
 def warn_ca():
     import openpyxl
-    page = requests.get("https://edd.ca.gov/en/jobs_and_training/Layoff_Services_WARN",
-                        headers=UA, timeout=60).text
+    page = requests.get(CA_PAGE, headers=UA, timeout=60).text
     links = re.findall(r'href="([^"]*warn/warn_report[^"]*\.xlsx)"', page, re.I)
     if not links:
         raise RuntimeError("CA: no warn_report*.xlsx link on EDD page")
@@ -192,11 +235,34 @@ def warn_ca():
         })
     if hdr is None:
         raise RuntimeError("CA: header row not found")
+    # Backfill before the current fiscal year (xlsx starts 1 July): add the past-year PDFs
+    # whose period overlaps the window ("warn-report-for-7-1-25-to-6-30-26.pdf").
+    # The xlsx is one fiscal year (1 July - 30 June) plus a few late stragglers; its start is
+    # derived from the newest notice, not the oldest row (a 2023 straggler would hide the gap).
+    last = max((x["date"] for x in rows if x["date"]), default="")
+    first = ""
+    if last:
+        y, mo = int(last[:4]), int(last[5:7])
+        first = "%d-07-01" % (y if mo >= 7 else y - 1)
+    have = {(norm_company(x["company"]), x["date"]) for x in rows}
+    if SINCE and first and SINCE < first:
+        for href in sorted(set(re.findall(r'href="([^"]*warn-report-for-7-1-[^"]*\.pdf)"', page, re.I))):
+            m = re.search(r"to-0?6-30-(\d{2,4})\.pdf$", href)
+            if not m:
+                continue
+            end_year = int(m.group(1)) % 100 + 2000
+            if "%d-06-30" % end_year < SINCE or "%d-07-01" % (end_year - 1) >= first:
+                continue
+            url = href if href.startswith("http") else "https://edd.ca.gov" + href
+            extra = warn_ca_pdf(url)
+            log("  warn-CA: +%d rows from %s" % (len(extra), url.rsplit("/", 1)[-1]))
+            rows += [x for x in extra if x["date"] and x["date"] < first
+                     and (norm_company(x["company"]), x["date"]) not in have]
     return rows
 
 
 def warn_tx():
-    since = (today() - dt.timedelta(days=WARN_WINDOW_DAYS)).isoformat()
+    since = window_start()
     r = requests.get("https://data.texas.gov/resource/8w53-c4f6.json", headers=UA, timeout=60,
                      params={"$where": "notice_date >= '%sT00:00:00'" % since, "$limit": 5000})
     r.raise_for_status()
@@ -215,12 +281,12 @@ def warn_tx():
     return rows
 
 
-def warn_wa():
-    r = requests.get("https://fortress.wa.gov/esd/file/WARN/Public/SearchWARN.aspx",
-                     headers=UA, timeout=60)
-    r.raise_for_status()
+WA_URL = "https://fortress.wa.gov/esd/file/WARN/Public/SearchWARN.aspx"
+
+
+def _wa_rows(page_html):
     rows, hdr = [], None
-    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", r.text, re.S):
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", page_html, re.S):
         cells = [html.unescape(re.sub(r"<[^>]+>", "", c)).strip()
                  for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, re.S)]
         if cells[:2] == ["Company", "Location"]:
@@ -239,8 +305,41 @@ def warn_wa():
             "city": "" if "telework" in loc.lower() else loc,
             "closure": rec.get("closure layoff", "").lower() == "closure", "sector": "",
         })
-    if hdr is None:
+    return rows, hdr is not None
+
+
+def _wa_form(page_html):
+    return {m.group(1): html.unescape(m.group(2)) for m in re.finditer(
+        r'<input type="hidden" name="([^"]+)" id="[^"]*" value="([^"]*)"', page_html)}
+
+
+def warn_wa():
+    """First page = newest notices (by received date). Older pages are GridView postbacks;
+    follow them until a page is entirely older than the window (backfill), max 80 pages."""
+    s = requests.Session()
+    r = s.get(WA_URL, headers=UA, timeout=60)
+    r.raise_for_status()
+    rows, ok = _wa_rows(r.text)
+    if not ok:
         raise RuntimeError("WA: results table header not found")
+    since, page, cur = window_start(), 1, r.text
+    while page < 80:
+        dates = [x["date"] for x in rows[-20:] if x["date"]]
+        if not dates or min(dates) < since:
+            break
+        page += 1
+        if "Page$%d'" % page not in html.unescape(cur):
+            break
+        form = _wa_form(cur)
+        form.update({"__EVENTTARGET": "ucPSW$gvMain", "__EVENTARGUMENT": "Page$%d" % page})
+        time.sleep(1)
+        r = s.post(WA_URL, data=form, headers=UA, timeout=60)
+        r.raise_for_status()
+        more, ok = _wa_rows(r.text)
+        if not ok or not more:
+            raise RuntimeError("WA: page %d has no results table" % page)
+        rows += more
+        cur = r.text
     return rows
 
 
@@ -258,7 +357,7 @@ def warn_events(rows):
     """Merge rows by (state, employer, notice date) -> events."""
     for r in rows:
         r["company"] = warn_employer(r["company"])
-    since = (today() - dt.timedelta(days=WARN_WINDOW_DAYS)).isoformat()
+    since = window_start()
     out = {}
     for r in rows:
         if not r["date"] or r["date"] < since or r["date"] > today().isoformat() or r["count"] <= 0:
@@ -287,16 +386,33 @@ def warn_events(rows):
 
 # ---------------------------------------------------------------- news source
 
+def news_queries(days):
+    """(query, hl, gl, ceid) per request: the daily run uses when:Nd; a backfill (--since)
+    splits the window into 7-day after:/before: slices so each stays under Google's cap."""
+    if not SINCE:
+        return [("%s when:%dd" % (q, days), hl, gl, ceid) for q, hl, gl, ceid in NEWS_FEEDS]
+    out, d, end = [], dt.date.fromisoformat(SINCE), today() + dt.timedelta(days=1)
+    while d < end:
+        nxt = min(d + dt.timedelta(days=7), end)
+        out += [("%s after:%s before:%s" % (q, d - dt.timedelta(days=1), nxt), hl, gl, ceid)
+                for q, hl, gl, ceid in NEWS_FEEDS]
+        d = nxt
+    return out
+
+
 def fetch_news(days):
     items, failures = {}, []
-    for n, (q, hl, gl, ceid) in enumerate(NEWS_FEEDS):
+    queries = news_queries(days)
+    for n, (q, hl, gl, ceid) in enumerate(queries):
         url = "https://news.google.com/rss/search"
+        if n and n % 40 == 0:
+            log("  news: %d/%d queries, %d items so far" % (n, len(queries), len(items)))
         root, err = None, None
         for attempt in range(3):  # Google answers bursts with 429: pace and back off
             time.sleep(3 if n or attempt else 0)
             try:
                 r = requests.get(url, headers=UA, timeout=30,
-                                 params={"q": "%s when:%dd" % (q, days), "hl": hl, "gl": gl, "ceid": ceid})
+                                 params={"q": q, "hl": hl, "gl": gl, "ceid": ceid})
                 if r.status_code == 429:
                     time.sleep(20 * (attempt + 1))
                 r.raise_for_status()
@@ -319,12 +435,12 @@ def fetch_news(days):
                 d = email.utils.parsedate_to_datetime(it.findtext("pubDate") or "").date().isoformat()
             except (TypeError, ValueError):
                 d = today().isoformat()
-            if not title or not link:
+            if not title or not link or (SINCE and not SINCE <= d <= today().isoformat()):
                 continue
             nid = hashlib.sha1(link.encode()).hexdigest()[:16]
             items.setdefault(nid, {"nid": nid, "title": title, "url": link, "pub": pub,
                                    "pub_url": pub_url, "date": d, "edition": gl})
-    if len(failures) == len(NEWS_FEEDS):
+    if len(failures) == len(queries):
         raise RuntimeError("news: every feed failed: " + "; ".join(failures[:3]))
     for f in failures:
         log("  news feed failed:", f)
@@ -391,33 +507,38 @@ Rules:
 - ai: true ONLY if the headline links the cuts to AI or automation.""" % ", ".join(SECTORS)
 
 
-def judge_news(items, known=(), batch=30):
+def judge_news(items, known=(), batch=30, workers=1):
     """Returns ([(item, verdict)], [items whose batch failed twice -> retried next run])."""
+    from concurrent.futures import ThreadPoolExecutor
     from scripts import _deepseek_rest
-    out, failed = [], []
-    for k in range(0, len(items), batch):
-        chunk = items[k:k + batch]
-        prompt = "\n".join("%d. %s" % (i, it["title"]) for i, it in enumerate(chunk))
-        if known:
-            prompt += "\n\nKNOWN EMPLOYERS: " + "; ".join(known)
-        res = None
+    known_txt = ("\n\nKNOWN EMPLOYERS: " + "; ".join(known)) if known else ""
+
+    def one(chunk):
+        prompt = "\n".join("%d. %s" % (i, it["title"]) for i, it in enumerate(chunk)) + known_txt
         for attempt in (1, 2):
             try:
-                res = _deepseek_rest.complete_json(NEWS_SYSTEM, prompt, timeout=180)
-                break
+                return chunk, _deepseek_rest.complete_json(NEWS_SYSTEM, prompt, timeout=180)
             except Exception as ex:
-                log("  judge batch %d attempt %d: %s: %s" % (k // batch, attempt, type(ex).__name__, str(ex)[:150]))
-        if res is None:
-            failed.extend(chunk)
-            continue
-        by_i = {}
-        for x in res.get("items") or []:
-            try:
-                by_i[int(x.get("i"))] = x
-            except (TypeError, ValueError):
-                pass
-        for i, it in enumerate(chunk):
-            out.append((it, by_i.get(i)))
+                log("  judge attempt %d: %s: %s" % (attempt, type(ex).__name__, str(ex)[:150]))
+        return chunk, None
+
+    chunks = [items[k:k + batch] for k in range(0, len(items), batch)]
+    out, failed = [], []
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+        for n, (chunk, res) in enumerate(ex.map(one, chunks), 1):
+            if n % 20 == 0:
+                log("  judged %d/%d batches" % (n, len(chunks)))
+            if res is None:
+                failed.extend(chunk)
+                continue
+            by_i = {}
+            for x in res.get("items") or []:
+                try:
+                    by_i[int(x.get("i"))] = x
+                except (TypeError, ValueError):
+                    pass
+            for i, it in enumerate(chunk):
+                out.append((it, by_i.get(i)))
     return out, failed
 
 
@@ -507,6 +628,63 @@ def merge_news(events, new):
         return False
     events[new["id"]] = new
     return True
+
+
+CONSOLIDATE_DAYS = 30        # same employer reported again within this many days -> one event
+CONSOLIDATE_SAME_COUNT_DAYS = 365  # ...or the same head-count repeated within a year
+
+
+def consolidate_news(events):
+    """Fold follow-up coverage into the first report of the same layoff.
+
+    merge_news only joins headlines within NEWS_MERGE_DAYS as they arrive. Stories are
+    re-reported for months ("Volkswagen weighs 100,000 job cuts" ran from June to
+    December), which would count one layoff many times in monthly totals. Here, oldest
+    first, a news event folds into an earlier one of the same employer when it is within
+    CONSOLIDATE_DAYS, or repeats the same non-zero count within CONSOLIDATE_SAME_COUNT_DAYS.
+    The larger count wins and its headline goes first (audit_news checks that). Returns the
+    number of events folded."""
+    keep, by_co, n = {}, {}, 0
+    for e in sorted(events.values(), key=lambda e: (e["date"], e["id"])):
+        if e["src"] != "news":
+            keep[e["id"]] = e
+            continue
+        nc = norm_company(e["company"])
+        host = None
+        for h in by_co.get(nc, []):
+            gap = days_apart(h["date"], e["date"])
+            if gap <= CONSOLIDATE_DAYS or (e.get("count") and e["count"] == h.get("count")
+                                           and gap <= CONSOLIDATE_SAME_COUNT_DAYS):
+                host = h
+        if host is None:
+            keep[e["id"]] = e
+            by_co.setdefault(nc, []).append(e)
+            continue
+        n += 1
+        hs, es = host.get("sources") or [], e.get("sources") or []
+        if (e.get("count") or 0) > (host.get("count") or 0):
+            host["count"] = e["count"]
+            srcs = es[:1] + hs + es[1:]
+        else:
+            srcs = hs + es
+        seen, merged = set(), []
+        for s in srcs:
+            if s["url"] not in seen:
+                seen.add(s["url"])
+                merged.append(s)
+        top = merged[:5]
+        if (host.get("ai") or e.get("ai")) and not any(AI_RE.search(s["title"]) for s in top):
+            ev = next((s for s in merged if AI_RE.search(s["title"])), None)
+            if ev:
+                top = top[:4] + [ev]
+        host["sources"] = top
+        host["ai"] = bool(host.get("ai") or e.get("ai"))
+        host["sector"] = host.get("sector") or e.get("sector", "")
+        if e.get("pct") and not host.get("pct"):
+            host["pct"] = e["pct"]
+    events.clear()
+    events.update(keep)
+    return n
 
 
 def audit_news(events):
@@ -626,7 +804,12 @@ def main():
                     help="DeepSeek model. Default deepseek-chat: reasoning models can spend the whole "
                          "token budget thinking and return empty JSON.")
     ap.add_argument("--dry-run", action="store_true", help="fetch and judge, write nothing")
+    ap.add_argument("--since", help="backfill from this date (YYYY-MM-DD): WARN window and news, "
+                                    "week by week; DeepSeek judged in parallel")
     a = ap.parse_args()
+    global SINCE
+    if a.since:
+        SINCE = dt.date.fromisoformat(a.since).isoformat()
 
     if not a.no_llm:
         from video_pipeline import config
@@ -668,9 +851,9 @@ def main():
             cand = [it for it in fresh if LAYOFF_RE.search(it["title"])]
             log("news: %d items, %d unseen, %d pass keyword filter" % (len(items), len(fresh), len(cand)))
             added = merged = 0
-            cut = (today() - dt.timedelta(days=30)).isoformat()
+            cut = SINCE or (today() - dt.timedelta(days=30)).isoformat()
             known = sorted({e["company"] for e in events.values() if e["src"] == "news" and e["date"] >= cut})
-            judged, jfail = judge_news(cand, known[-300:])
+            judged, jfail = judge_news(cand, known[-300:], workers=6 if SINCE else 1)
             if cand and len(jfail) == len(cand):
                 raise RuntimeError("DeepSeek failed on every batch")
             for it, x in judged:
@@ -702,6 +885,9 @@ def main():
     for s in sources.values():
         if s.get("last_ok") == stamp:
             s.pop("error", None)
+    folded = consolidate_news(events)
+    if folded:
+        log("consolidate: folded %d repeat news reports into earlier events" % folded)
     cleared = audit_news(events)
     if cleared:
         log("audit: cleared %d unsupported count/AI flags" % cleared)
