@@ -80,7 +80,9 @@
       <tr><td>Goldman Sachs (2023)</td><td>~300M jobs exposed; ~2.5% of US at risk of elimination</td><td>Task exposure / degradation, not net loss</td></tr>
       <tr><td>WEF Future of Jobs 2025</td><td>92M displaced, 170M created (net +78M) by 2030</td><td>Employer-surveyed gross displacement &amp; creation</td></tr>
       <tr><td>McKinsey</td><td>60&ndash;70% of activities automatable</td><td>Work-activity automation potential under adoption scenarios</td></tr>
+      <tr><td>Deloitte Access Economics (Dec 2026), Australia</td><td>86 occupations (more than a quarter of workers) disrupted: growth slows from 1.3% to 0.6% a year, about 147,000 fewer workers over five years; 43 enhanced occupations gain about 88,300. <a href="{{ .HrefDeloitte }}">Our explainer</a></td><td>Hiring slowdown against a no-AI growth path (task-based); gains shown separately, not a count of layoffs</td></tr>
       <tr><td>ILO WP140 (2023/25)</td><td>4 exposure gradients; no job-loss number</td><td>Occupational GenAI exposure (our input)</td></tr>
+      {{ with .AU }}<tr><td>This site, Australia (mid)</td><td>{{ comma .CountMid }} ({{ printf "%.1f" .RatePct }}% of the workforce) by 2030; range {{ comma .CountLow }}&ndash;{{ comma .CountHigh }}</td><td>Gross displacement before new jobs are counted; compare with Deloitte above</td></tr>{{ end }}
       <tr><td><strong>This site (mid)</strong></td><td><strong>{{ comma .Agg.CountMid }} ({{ pct .Agg.RateMid }}) across {{ .NCountries }} countries</strong></td><td>Exposure &times; automation share &times; realisation rate</td></tr>
     </tbody>
   </table></div>

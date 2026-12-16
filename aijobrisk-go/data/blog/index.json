@@ -83,6 +83,53 @@
       "toc": "<div class=\"toc\">\n<ul>\n<li><a href=\"#the-pivot-is-real-and-it-is-not-a-panic-move\">The pivot is real, and it is not a panic move</a></li>\n<li><a href=\"#what-ai-adjacent-actually-means\">What \"AI-adjacent\" actually means</a></li>\n<li><a href=\"#where-the-exposure-actually-sits\">Where the exposure actually sits</a></li>\n<li><a href=\"#three-routes-that-tend-to-work\">Three routes that tend to work</a><ul>\n<li><a href=\"#1-the-domain-plus-tools-route\">1. The domain-plus-tools route</a></li>\n<li><a href=\"#2-the-assurance-route\">2. The assurance route</a></li>\n<li><a href=\"#3-the-bridge-route\">3. The bridge route</a></li>\n</ul>\n</li>\n<li><a href=\"#plan-for-the-pivot-like-a-project\">Plan for the pivot like a project</a></li>\n<li><a href=\"#the-takeaway\">The takeaway</a></li>\n</ul>\n</div>\n"
     },
     {
+      "slug": "deloitte-ai-86-australian-occupations-147000-jobs",
+      "title": "Deloitte on AI and Australian Jobs: What the 147,000 Figure Means",
+      "dek": "Deloitte Access Economics says AI is weighing on jobs held by more than a quarter of Australian workers. The headline number is slower growth, not mass sackings, and clerical work takes the biggest hit.",
+      "type": "news",
+      "published_at": "2026-12-16",
+      "updated_at": "2026-12-16",
+      "featured": true,
+      "author": "editorial",
+      "hero_image": "/static/blog/deloitte-ai-86-australian-occupations-147000-jobs.svg",
+      "hero_alt": "Deloitte on AI and Australian Jobs: What the 147,000 Figure Means",
+      "hero_credit": "",
+      "tags": [
+        "research",
+        "hiring",
+        "automation",
+        "small-business"
+      ],
+      "related_slugs": [
+        "general-clerk",
+        "receptionist",
+        "bank-worker",
+        "accountant-cpa-ca",
+        "bookkeeper",
+        "payroll-clerk",
+        "sales-assistant-general",
+        "electrician",
+        "plumber",
+        "truck-driver",
+        "builders-labourer"
+      ],
+      "related_sectors": [
+        "admin-support",
+        "finance",
+        "retail",
+        "construction",
+        "transport"
+      ],
+      "related_countries": [
+        "AU"
+      ],
+      "reading_min": 5,
+      "word_count": 891,
+      "toc": "<div class=\"toc\">\n<ul>\n<li><a href=\"#what-deloitte-actually-found\">What Deloitte actually found</a></li>\n<li><a href=\"#who-is-most-exposed\">Who is most exposed</a></li>\n<li><a href=\"#who-is-not\">Who is not</a></li>\n<li><a href=\"#how-this-compares-with-our-2030-estimate\">How this compares with our 2030 estimate</a></li>\n<li><a href=\"#what-small-businesses-are-actually-spending\">What small businesses are actually spending</a></li>\n<li><a href=\"#takeaway\">Takeaway</a></li>\n</ul>\n</div>\n",
+      "source_name": "Deloitte Access Economics, Employment Forecasts: Stalling momentum (14 December 2026)",
+      "source_url": "https://www.deloitte.com/au/en/about/press-room/deloitte-access-economics-employment-forecasts.html"
+    },
+    {
       "slug": "if-agi-arrives-what-happens-to-ordinary-jobs",
       "title": "If AGI Arrives, What Happens to Ordinary Jobs?",
       "dek": "Nobody agrees on when, or whether, artificial general intelligence will arrive. Here is what it would change for everyday work, what it probably would not, and what you can do now.",

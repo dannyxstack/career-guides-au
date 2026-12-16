@@ -41,6 +41,8 @@ type JobLossHubVM struct {
 	DetailJSON    template.JS
 	DefaultCC     string
 	DefaultCCName string
+	AU            *jlCountryRow // 与 Deloitte（澳洲）外部估计对照的本站澳洲数字
+	HrefDeloitte  string        // Deloitte 报告解读文章（博客）
 }
 
 // jlDetail 单国明细，供客户端切换渲染。字段名压到 1-2 字符控制内嵌体积。
@@ -192,6 +194,16 @@ func JobLossHub(w http.ResponseWriter, ctx *Ctx) {
 		{Q: "Which jobs will AI replace first?",
 			A: "The occupations with the highest generative-AI task exposure — clerical, routine writing and data roles top the list. See the most-exposed ranking and each country page for the specific occupations."},
 	}
+	var au *jlCountryRow
+	for i := range rows {
+		if rows[i].CC == "AU" {
+			au = &rows[i]
+		}
+	}
+	if au != nil {
+		hubFAQ = append(hubFAQ, faqRow{Q: "How many jobs will AI replace in Australia?",
+			A: fmt.Sprintf("Deloitte Access Economics (December 2026) expects AI to slow hiring in 86 occupations that employ more than a quarter of Australian workers: about 147,000 fewer workers over five years than the pre-AI growth path, partly offset by about 88,300 more in 43 AI-enhanced occupations. Our mid scenario estimates about %s jobs (%.1f%% of the workforce) displaced by 2030, before counting new jobs created. Clerical and administrative roles are the most exposed in both.", data.Comma(au.CountMid), au.RatePct)})
+	}
 	ctx.JSONLD = jsonLD(
 		datasetLDObj(ctx.Site, ctx.CanonicalURL(), "AI job loss by 2030 by country", ctx.Description),
 		faqPageLD(hubFAQ),
@@ -219,6 +231,7 @@ func JobLossHub(w http.ResponseWriter, ctx *Ctx) {
 		Ctx: ctx, Agg: g, MidTargetPct: int(midTarget + 0.5),
 		NCountries: len(rows), Countries: rows, TopOccs: top,
 		DetailJSON: jsonJS(detail), DefaultCC: defCC, DefaultCCName: data.CountryName(defCC, ctx.CL),
+		AU: au, HrefDeloitte: "/blog/deloitte-ai-86-australian-occupations-147000-jobs",
 	})
 }
 
