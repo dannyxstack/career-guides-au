@@ -1,6 +1,40 @@
 {
   "posts": [
     {
+      "slug": "designers-and-ai-shifting-from-production-to-direction",
+      "title": "Designers and AI: shifting from production to direction",
+      "dek": "AI tools are automating routine design tasks, pushing human designers toward roles that emphasize creative direction, curation, and strategic judgement.",
+      "type": "post",
+      "published_at": "2026-12-31",
+      "updated_at": "2026-12-31",
+      "featured": false,
+      "author": "editorial",
+      "hero_image": "/static/blog/designers-and-ai-shifting-from-production-to-direction.svg",
+      "hero_alt": "Designers and AI: shifting from production to direction",
+      "hero_credit": "",
+      "tags": [
+        "augmentation",
+        "new-roles",
+        "reskilling"
+      ],
+      "related_slugs": [
+        "graphic-designer",
+        "industrial-designer",
+        "interior-designer"
+      ],
+      "related_sectors": [
+        "arts",
+        "professional"
+      ],
+      "related_countries": [
+        "US",
+        "UK"
+      ],
+      "reading_min": 5,
+      "word_count": 877,
+      "toc": "<div class=\"toc\">\n<ul>\n<li><a href=\"#the-changing-nature-of-design-work\">The changing nature of design work</a><ul>\n<li><a href=\"#from-execution-to-direction\">From execution to direction</a></li>\n<li><a href=\"#judgement-as-a-core-skill\">Judgement as a core skill</a></li>\n</ul>\n</li>\n<li><a href=\"#how-ai-exposure-varies-across-design-occupations\">How AI exposure varies across design occupations</a><ul>\n<li><a href=\"#the-rise-of-hybrid-roles\">The rise of hybrid roles</a></li>\n</ul>\n</li>\n<li><a href=\"#preparing-for-the-shift\">Preparing for the shift</a><ul>\n<li><a href=\"#what-this-means-for-hiring-and-education\">What this means for hiring and education</a></li>\n</ul>\n</li>\n<li><a href=\"#takeaway\">Takeaway</a></li>\n</ul>\n</div>\n"
+    },
+    {
       "slug": "what-to-learn-if-your-role-is-highly-ai-exposed",
       "title": "What to Learn If Your Role Is Highly AI-Exposed",
       "dek": "A practical map of skills, habits and evidence that help people in high task-exposure jobs adapt with intent rather than panic.",
