@@ -15,12 +15,12 @@
  ],
  "sources": {
   "news": {
-   "added": 19,
-   "items": 248,
+   "added": 21,
+   "items": 260,
    "judge_failed": 0,
-   "judged": 107,
-   "last_ok": "2026-12-17",
-   "merged": 37
+   "judged": 142,
+   "last_ok": "2026-12-18",
+   "merged": 62
   },
   "warn-CA": {
    "error": "RuntimeError: CA: no warn_report*.xlsx link on EDD page",
@@ -30,15 +30,15 @@
   },
   "warn-TX": {
    "events_in_window": 32,
-   "last_ok": "2026-12-17",
+   "last_ok": "2026-12-18",
    "rows": 34
   },
   "warn-WA": {
    "events_in_window": 69,
-   "last_ok": "2026-12-17",
+   "last_ok": "2026-12-18",
    "rows": 75
   }
  },
- "total": 3573,
- "updated": "2026-12-17T13:42:37Z"
+ "total": 3591,
+ "updated": "2026-12-18T13:16:45Z"
 }
