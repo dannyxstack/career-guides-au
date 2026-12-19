@@ -161,6 +161,7 @@ def to_int(v):
 # ---------------------------------------------------------------- WARN sources
 
 CA_PAGE = "https://edd.ca.gov/en/jobs_and_training/Layoff_Services_WARN"
+CA_XLSX = "https://edd.ca.gov/siteassets/files/jobs_and_training/warn/warn_report1.xlsx"
 
 
 def warn_ca_pdf(url):
@@ -199,13 +200,26 @@ def warn_ca_pdf(url):
 
 def warn_ca():
     import openpyxl
-    page = requests.get(CA_PAGE, headers=UA, timeout=60).text
+    # The EDD page sometimes serves CI runners a page without the report links (bot
+    # filtering); the file itself has kept the same address for years, so fall back to it.
+    page, why = "", ""
+    try:
+        pr = requests.get(CA_PAGE, headers=UA, timeout=60)
+        page = pr.text
+        why = "page %d, %d bytes" % (pr.status_code, len(page))
+    except requests.RequestException as e:
+        why = "page error %s" % type(e).__name__
     links = re.findall(r'href="([^"]*warn/warn_report[^"]*\.xlsx)"', page, re.I)
-    if not links:
-        raise RuntimeError("CA: no warn_report*.xlsx link on EDD page")
-    url = links[0] if links[0].startswith("http") else "https://edd.ca.gov" + links[0]
+    if links:
+        url = links[0] if links[0].startswith("http") else "https://edd.ca.gov" + links[0]
+    else:
+        url = CA_XLSX
+        log("  warn-CA: no xlsx link on EDD page (%s); trying %s" % (why, url))
     r = requests.get(url, headers=UA, timeout=120)
     r.raise_for_status()
+    if not r.content.startswith(b"PK"):
+        raise RuntimeError("CA: %s is not an xlsx (%s, %d bytes; %s)"
+                           % (url, r.headers.get("content-type", "?"), len(r.content), why))
     wb = openpyxl.load_workbook(io.BytesIO(r.content), read_only=True, data_only=True)
     ws = next((w for w in wb.worksheets if w.title.strip().lower().startswith("detailed warn")), None)
     if ws is None:
