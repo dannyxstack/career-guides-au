@@ -15,30 +15,29 @@
  ],
  "sources": {
   "news": {
-   "added": 21,
-   "items": 260,
+   "added": 20,
+   "items": 235,
    "judge_failed": 0,
-   "judged": 142,
-   "last_ok": "2026-12-18",
-   "merged": 62
+   "judged": 94,
+   "last_ok": "2026-12-19",
+   "merged": 40
   },
   "warn-CA": {
-   "error": "RuntimeError: CA: no warn_report*.xlsx link on EDD page",
-   "events_in_window": 309,
-   "last_ok": "2026-12-15",
-   "rows": 655
+   "events_in_window": 231,
+   "last_ok": "2026-12-19",
+   "rows": 671
   },
   "warn-TX": {
    "events_in_window": 32,
-   "last_ok": "2026-12-18",
+   "last_ok": "2026-12-19",
    "rows": 34
   },
   "warn-WA": {
    "events_in_window": 69,
-   "last_ok": "2026-12-18",
+   "last_ok": "2026-12-19",
    "rows": 75
   }
  },
- "total": 3591,
- "updated": "2026-12-18T13:16:45Z"
+ "total": 3621,
+ "updated": "2026-12-19T12:30:20Z"
 }
