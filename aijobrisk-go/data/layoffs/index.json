@@ -15,12 +15,12 @@
  ],
  "sources": {
   "news": {
-   "added": 20,
-   "items": 235,
+   "added": 1,
+   "items": 236,
    "judge_failed": 0,
-   "judged": 94,
+   "judged": 3,
    "last_ok": "2026-12-19",
-   "merged": 40
+   "merged": 0
   },
   "warn-CA": {
    "events_in_window": 231,
