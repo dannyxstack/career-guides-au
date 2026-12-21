@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(HERE, "dist")
 REPORTS = os.path.join(DIST, "reports")
 PUBLISHED = date.today().isoformat()
-DATA_CUTOFF = "2025"
+DATA_CUTOFF = B.DATA_YEAR
 
 HIGH, MID = 70, 40  # exposure bands (mirror aijobrisk pctColor tiers)
 RISK_HI, RISK_MID, RISK_LO = "#b32228", "#d98b09", "#00734b"
@@ -247,7 +247,7 @@ def build_model(cc):
                        f"{name}, so pay-vs-risk analysis is omitted in this edition.")
 
     return {
-        "cc": cc, "country": name, "slug": slug, "year": B.YEAR,
+        "cc": cc, "country": name, "slug": slug, "year": B.EDITION,
         "site_name": B.SITE_NAME, "flag_svg": B.FLAG.get(cc, ""),
         "published": PUBLISHED, "data_cutoff": DATA_CUTOFF,
         "report_url": f"{B.DOMAIN}/reports/{slug}/",
@@ -584,6 +584,9 @@ def main():
     os.makedirs(REPORTS, exist_ok=True)
     for cc in want:
         build(cc)
+    # Report landings/PDF sources just changed; refresh the sitemap's lastmod now
+    # rather than on the next build (build.py wrote it before these existed).
+    B.write_sitemap()
 
 
 if __name__ == "__main__":

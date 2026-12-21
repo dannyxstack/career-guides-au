@@ -18,7 +18,9 @@ import { chromium } from "playwright";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPORTS = path.resolve(HERE, "..", "job-treemap", "dist", "reports");
-const YEAR = new Date().getFullYear();
+// Edition (not the calendar year) — must match build.py, which links these files.
+const YEAR = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),
+  "..", "job-treemap", "edition.json"), "utf8")).edition;
 
 async function main() {
   if (!fs.existsSync(REPORTS)) {

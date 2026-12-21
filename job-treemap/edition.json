@@ -1,0 +1,5 @@
+{
+  "_comment": "Single source of truth for the published edition, read by build.py, build_reports.py and the Playwright shooters (shoot_maps.mjs, shoot_reports.mjs). It is deliberately NOT the calendar year: bump `edition` only when the underlying data is actually refreshed, because it drives the PDF/PNG filenames, page titles and schema temporalCoverage that search engines have already indexed. When bumping, keep (or 301) the previous edition's PDF URLs. `data_year` is the reference year of the source statistics.",
+  "edition": 2026,
+  "data_year": "2025"
+}

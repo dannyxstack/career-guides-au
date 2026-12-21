@@ -25,7 +25,9 @@ import { chromium } from "playwright";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(HERE, "..", "job-treemap", "dist");
 const OUT = path.join(DIST, "static", "maps");
-const YEAR = new Date().getFullYear();
+// Edition (not the calendar year) — must match build.py, which links these files.
+const YEAR = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),
+  "..", "job-treemap", "edition.json"), "utf8")).edition;
 const PORT = 8977;
 
 // slug list — mirrors build.py SLUG (order not important).

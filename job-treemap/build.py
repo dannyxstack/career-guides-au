@@ -163,7 +163,15 @@ def nocc():
 # Public site identity + per-country URL slug (lowercase full name).
 DOMAIN = "https://aijobriskmap.com"
 SITE_NAME = "AI Job Risk Map"
-YEAR = datetime.now().year  # temporalCoverage + static-map filenames (…-2026.png)
+# Edition, not calendar year. It drives the PDF/PNG filenames, page titles and
+# schema temporalCoverage, so deriving it from datetime.now() meant the first
+# rebuild after 1 January silently renamed every indexed report URL and
+# relabelled 2025 data as a "2027 report". Shared with the Node shooters via
+# edition.json; bump it there, deliberately, when the data is refreshed.
+_ED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "edition.json"),
+                     encoding="utf-8"))
+EDITION = int(_ED["edition"])
+DATA_YEAR = str(_ED["data_year"])
 DATASET_URL = f"{DOMAIN}/dataset.csv"
 SLUG = {
     "AU": "australia", "US": "united-states", "UK": "united-kingdom",
@@ -187,7 +195,7 @@ def country_url(cc):
 
 def map_filename(cc):
     """Keyword+year PNG name for image SEO, e.g. ai-job-risk-map-united-states-2026.png."""
-    return f"ai-job-risk-map-{SLUG[cc]}-{YEAR}.png"
+    return f"ai-job-risk-map-{SLUG[cc]}-{EDITION}.png"
 
 # Inline SVG flags (mirrors site/src/lib/data.ts COUNTRY_FLAG; treemap is a
 # self-contained deploy so the markup is duplicated here rather than imported).
@@ -982,7 +990,7 @@ def static_content(cc, name, st, summary_html, present, faqs):
     ind_links = " ".join(
         f'<a href="#ind-{i["slug"]}">{esc(i["name"])}</a>' for i in st["industries"])
     avg = st["weighted_avg"]
-    map_alt = f"AI job risk map {name} {YEAR} - {st['total']} occupations by AI exposure risk"
+    map_alt = f"AI job risk map {name} {EDITION} - {st['total']} occupations by AI exposure risk"
     # Downloadable/shareable image asset (also the crawlable page-level <img> for image
     # SEO). Placed at the very bottom and framed as a download card, not a second copy
     # of the interactive map above, so it doesn't read as a redundant visualisation.
@@ -1527,7 +1535,7 @@ def build_footer():
 <a href="/about.html">About</a>
 <a href="/dataset.csv" download>Dataset (CSV)</a>
 </nav>
-<p class="copy">&copy; {YEAR} AI Job Risk Map &middot; aijobriskmap.com &middot; Maps &amp; data licensed
+<p class="copy">&copy; {EDITION} AI Job Risk Map &middot; aijobriskmap.com &middot; Maps &amp; data licensed
 CC&nbsp;BY&nbsp;4.0 (ILO) and MIT (OpenAI). Independent; not affiliated with, or endorsed by, the ILO or OpenAI.</p>
 </footer>"""
 
@@ -1536,7 +1544,7 @@ def map_card(cc, st):
     """One PNG map download card (embed / press-kit download grid)."""
     name = COUNTRY_META[cc][0]
     png = f"/static/maps/{map_filename(cc)}"
-    alt = f"AI job risk map {name} {YEAR} - {st['total']} occupations by AI exposure risk"
+    alt = f"AI job risk map {name} {EDITION} - {st['total']} occupations by AI exposure risk"
     return (f'<figure class="mcard">'
             f'<img src="{png}" alt="{esc(alt)}" width="800" height="600" loading="lazy">'
             f'<figcaption class="mc-body"><div class="mc-name">{esc(name)}</div>'
@@ -1751,7 +1759,7 @@ function render() {{
   const src = DOMAIN + "/embed/" + c.slug;
   document.getElementById("embedCode").value =
     '<iframe src="' + src + '" width="800" height="600" frameborder="0" ' +
-    'title="AI Job Risk Map ' + c.name + ' {YEAR}" loading="lazy"></iframe>\\n' +
+    'title="AI Job Risk Map ' + c.name + ' {EDITION}" loading="lazy"></iframe>\\n' +
     '<p><a href="' + DOMAIN + '/country/' + c.slug + '/">Source: AI Job Risk Map &ndash; ' + c.name + '</a></p>';
   const t = "According to AI Job Risk Map, which analyzed " + c.total + " occupations in " + c.name +
     " using ILO and OpenAI data, the average AI exposure is " + c.avg + "/10.";
@@ -1801,12 +1809,12 @@ def build_reports_hub(present, stats_by_cc):
     report landing, which always exists once build_reports.py has run.
     """
     title = f"Free AI Job Risk Reports — one PDF per country ({NC} countries)"
-    desc = (f"Download a free {YEAR} AI job risk report for any of {NC} countries: highest-risk and "
+    desc = (f"Download a free {EDITION} AI job risk report for any of {NC} countries: highest-risk and "
             f"most-resilient occupations, risk by industry, 2030 scenarios and full methodology.")
     cards, n_pdf = [], 0
     for cc in present:
         name, st, slug = COUNTRY_META[cc][0], stats_by_cc[cc], SLUG[cc]
-        pdf = f"{slug}-ai-job-risk-{YEAR}.pdf"
+        pdf = f"{slug}-ai-job-risk-{EDITION}.pdf"
         has_pdf = os.path.exists(os.path.join(DIST, "reports", slug, pdf))
         n_pdf += has_pdf
         r, g, b = exp_rgb(st["weighted_avg"])
@@ -1843,7 +1851,7 @@ def build_reports_hub(present, stats_by_cc):
 <div class="wrap">
 <a class="back" href="/">&larr; Back to the map</a>
 <h1>AI Job Risk Reports &mdash; free, one per country</h1>
-<p class="lead">A {YEAR} PDF briefing for each of the {NC} countries on this site: which occupations
+<p class="lead">A {EDITION} PDF briefing for each of the {NC} countries on this site: which occupations
 carry the most AI exposure, which hold up best, how the risk splits by industry and pay, and what
 2030 looks like under three adoption scenarios. Written for <strong>job seekers</strong> weighing a
 move, <strong>HR and workforce planners</strong> sizing the exposure of a headcount, and
@@ -1875,7 +1883,7 @@ to their report page. Prefer the raw numbers? Take the
 <h2>Licence &amp; citation</h2>
 <p>Reports, maps and data are licensed <strong>CC&nbsp;BY&nbsp;4.0</strong> &mdash; reuse them freely,
 including commercially, with a link back. Suggested citation:</p>
-<div class="quote">{SITE_NAME} ({YEAR}). <em>AI Job Risk Report: [Country] {YEAR}</em>. {DOMAIN}/reports/</div>
+<div class="quote">{SITE_NAME} ({EDITION}). <em>AI Job Risk Report: [Country] {EDITION}</em>. {DOMAIN}/reports/</div>
 <p>Scores come from ILO Working Paper 140 and Eloundou et al. (2023), mapped onto each country&rsquo;s
 official occupation classification &mdash; see the <a href="/methodology.html">full methodology</a>.</p>
 
@@ -1968,7 +1976,7 @@ def build_sitemap(present):
     pairs += [(country_url(cc), d("country", SLUG[cc], "index.html")) for cc in present]
     pairs += [(f"{DOMAIN}/reports/{SLUG[cc]}/", d("reports", SLUG[cc], "index.html"))
               for cc in present]
-    pairs += [(f"{DOMAIN}/reports/{SLUG[cc]}/{SLUG[cc]}-ai-job-risk-{YEAR}.pdf",
+    pairs += [(f"{DOMAIN}/reports/{SLUG[cc]}/{SLUG[cc]}-ai-job-risk-{EDITION}.pdf",
                d("reports", SLUG[cc], "report.html")) for cc in present]
 
     today = datetime.now().strftime("%Y-%m-%d")
@@ -1998,6 +2006,19 @@ def build_sitemap(present):
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
             f"{items}</urlset>\n")
+
+
+def write_sitemap(present=None):
+    """Write dist/sitemap.xml. Callable on its own because build_reports.py runs
+    AFTER this module in the pipeline: without a second call from there, report
+    landing/PDF changes were only noticed one build later, so the deployed
+    sitemap's lastmod for /reports/ always lagged a release behind."""
+    if present is None:   # standalone: every country that has a built page on disk
+        present = sorted((cc for cc in ORDER
+                          if os.path.isdir(os.path.join(DIST, "country", SLUG.get(cc, "")))),
+                         key=lambda c: COUNTRY_META[c][0])
+    with open(os.path.join(DIST, "sitemap.xml"), "w", encoding="utf-8") as f:
+        f.write(build_sitemap(present))
 
 
 ROBOTS = f"User-agent: *\nAllow: /\n\nSitemap: {DOMAIN}/sitemap.xml\n"
@@ -2057,7 +2078,7 @@ def dataset_ld_country(cc, name, st, has_png):
         "keywords": ["AI job risk map", f"AI exposure {name}", "jobs at risk from AI"],
         "creator": {"@type": "Organization", "name": SITE_NAME, "url": DOMAIN},
         "distribution": dist,
-        "temporalCoverage": str(YEAR),
+        "temporalCoverage": str(EDITION),
         "spatialCoverage": name,
         "isAccessibleForFree": True,
     }
@@ -2074,7 +2095,7 @@ def dataset_ld_global(present):
         "creator": {"@type": "Organization", "name": SITE_NAME, "url": DOMAIN},
         "distribution": [{"@type": "DataDownload", "encodingFormat": "CSV",
                           "contentUrl": DATASET_URL}],
-        "temporalCoverage": str(YEAR),
+        "temporalCoverage": str(EDITION),
         "spatialCoverage": [COUNTRY_META[c][0] for c in present],
         "isAccessibleForFree": True,
     }
@@ -2214,7 +2235,7 @@ def main():
 
         embed_snippet = (
             f'<iframe src="{DOMAIN}/embed/{slug}" width="800" height="600" frameborder="0" '
-            f'title="AI Job Risk Map {name} {YEAR}" loading="lazy"></iframe>\n'
+            f'title="AI Job Risk Map {name} {EDITION}" loading="lazy"></iframe>\n'
             f'<p><a href="{DOMAIN}/country/{slug}/">Source: AI Job Risk Map — {name}</a></p>')
         cfg = {
             "cc": cc, "countryName": name, "currency": currency, "symbol": symbol,
@@ -2278,7 +2299,7 @@ def main():
         }
         epage = (template
                  .replace("__CONFIG__", json.dumps(ecfg, ensure_ascii=False))
-                 .replace("__TITLE__", esc(f"AI Job Risk Map {name} {YEAR}"))
+                 .replace("__TITLE__", esc(f"AI Job Risk Map {name} {EDITION}"))
                  .replace("__META_DESC__", esc(f"Embeddable AI job risk map for {name}."))
                  .replace("__CANONICAL__", f"{DOMAIN}/embed/{slug}")
                  .replace("__ROBOTS__", "noindex,follow")
@@ -2354,8 +2375,7 @@ def main():
     # ── SEO assets ────────────────────────────────────────────────
     with open(os.path.join(DIST, "robots.txt"), "w", encoding="utf-8") as f:
         f.write(ROBOTS)
-    with open(os.path.join(DIST, "sitemap.xml"), "w", encoding="utf-8") as f:
-        f.write(build_sitemap(present))
+    write_sitemap(present)
     with open(os.path.join(DIST, "llms.txt"), "w", encoding="utf-8") as f:
         f.write(build_llms(present, stats_by_cc))
     build_og_image(os.path.join(DIST, "og-image.png"))
