@@ -25,7 +25,8 @@ Output (one event per line -> small git diffs):
   data/layoffs/index.json     {"updated", "total", "months", "sources"}
 State: scripts/.layoffs_seen.json (news links already judged, pruned after 45 days).
 
-Exit codes: 0 ok | 1 some source failed (data still written; Actions goes red)
+Exit codes: 0 ok | 1 some source failed (data still written; Actions goes red;
+            a WARN source down <= WARN_STALE_DAYS is only logged as SKIPPED)
             | 3 every source failed (nothing written)
 
 Usage:
@@ -160,6 +161,7 @@ def to_int(v):
 
 # ---------------------------------------------------------------- WARN sources
 
+WARN_STALE_DAYS = 3          # a WARN source may fail this many days in a row before the run goes red
 CA_PAGE = "https://edd.ca.gov/en/jobs_and_training/Layoff_Services_WARN"
 CA_XLSX = "https://edd.ca.gov/siteassets/files/jobs_and_training/warn/warn_report1.xlsx"
 
@@ -840,9 +842,19 @@ def main():
         try:
             rows = fn()
         except Exception as ex:
-            log("FAILED %s: %s: %s" % (name, type(ex).__name__, ex))
-            failed.append(name)
-            sources.setdefault(name, {})["error"] = "%s: %s" % (type(ex).__name__, str(ex)[:200])
+            src = sources.setdefault(name, {})
+            src["error"] = "%s: %s" % (type(ex).__name__, str(ex)[:200])
+            # State sites block some CI runner IPs on some days (CA EDD: 403). Every run
+            # re-reads the whole window, so one missed day heals itself; only go red when
+            # the source has been down for longer than WARN_STALE_DAYS.
+            last = src.get("last_ok", "")
+            age = (today() - dt.date.fromisoformat(last)).days if last else 999
+            if age <= WARN_STALE_DAYS:
+                log("SKIPPED %s (last ok %s, %d days ago): %s: %s"
+                    % (name, last, age, type(ex).__name__, ex))
+            else:
+                log("FAILED %s: %s: %s" % (name, type(ex).__name__, ex))
+                failed.append(name)
             continue
         evs = warn_events(rows)
         for e in evs:
