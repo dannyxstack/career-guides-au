@@ -923,9 +923,11 @@ def job_loss_section(cc, name, st):
         f'<td class="num jl-range">{r["loss"]["count_low"]:,}&ndash;{r["loss"]["count_high"]:,}</td></tr>'
         for r in st["top_loss"])
     return f"""<h2 id="job-loss-2030">AI job loss in {esc(name)} by 2030</h2>
-<p class="jl-intro">A scenario estimate: each occupation&rsquo;s GenAI exposure (ILO Working Paper 140) is
-weighted by its automation share and three published-anchored realisation rates. This is a
-<strong>range, not a prediction</strong> &mdash; see the
+<p class="jl-intro">{SITE_NAME} estimates that between <strong>{lc['low']:,}</strong> and
+<strong>{lc['high']:,}</strong> jobs in {esc(name)} could be displaced by generative AI by 2030, with
+<strong>{lc['mid']:,}</strong> in the central scenario &mdash; an illustrative range, not a forecast.
+Each occupation&rsquo;s GenAI exposure (ILO Working Paper 140) is weighted by its automation share and
+three published-anchored realisation rates &mdash; see the
 <a href="/ai-job-loss-2030.html">global picture &amp; full method &rarr;</a></p>
 <div class="jl-toggle" role="group" aria-label="metric">
   <button type="button" data-m="count" class="on">Number of jobs</button>
@@ -971,7 +973,258 @@ JL_SCRIPT = """<script>
 </script>"""
 
 
-def static_content(cc, name, st, summary_html, present, faqs):
+# ── Crawlable first-screen facts, full occupation table, SSR sidebar ─────────
+#
+# Google's AI answers now cite this site as the source of occupation-level
+# scores, but what they quoted was boilerplate: the page <title>, a definition
+# sentence shared by all 46 pages, or a coverage count. Without JS the first
+# ~400 characters of a country page were sidebar control labels. Everything
+# below is computed from the same rows the treemap draws, so no new claims are
+# introduced -- they are just stated where a crawler (and a reader) meets them.
+
+HIGH_EXPOSURE = 7          # "high exposure" threshold on the 0-10 scale (matches the sidebar)
+
+
+def human_count(n):
+    """Rounded, quotable count: 385,371 -> 385,000; 1,695,647 -> 1.7 million."""
+    if n >= 1e6:
+        return f"{n / 1e6:.1f} million"
+    if n >= 1e4:
+        return f"{int(round(n, -3)):,}"
+    return f"{n:,}"
+
+
+def _high_exposure(rows):
+    hi = [r for r in rows if r["exposure"] is not None and r["exposure"] >= HIGH_EXPOSURE and r["jobs"]]
+    return hi, sum(r["jobs"] for r in hi)
+
+
+def headline_sentence(name, st, rows):
+    """One country-specific sentence for the sidebar, so the first sentence in the
+    DOM after the H1 is a finding rather than the shared methodology blurb."""
+    _, hi_jobs = _high_exposure(rows)
+    share = hi_jobs / st["total_jobs"] if st["total_jobs"] else 0
+    return (f'<p class="headline"><b>{share:.0%}</b> of {esc(name)}&rsquo;s workers are in '
+            f'occupations scoring {HIGH_EXPOSURE} or more out of 10 for AI exposure.</p>')
+
+
+def key_findings_html(cc, name, st, rows):
+    """Self-contained, individually quotable findings that open the page.
+
+    Each bullet carries its own subject and numbers, and the scenario bullet names
+    the site and all three values in one sentence: an AI answer for Canada quoted
+    our low-central range (385,000-771,000) as "a scenario map", dropped the high
+    case and credited someone else. A sentence that cannot be split cleanly
+    survives paraphrase with its attribution and its range intact."""
+    hi, hi_jobs = _high_exposure(rows)
+    total = st["total_jobs"]
+    share = hi_jobs / total if total else 0
+    items = [
+        f"<li><strong>{share:.0%}</strong> of {esc(name)}&rsquo;s workers &mdash; about "
+        f"{human_count(hi_jobs)} people &mdash; are in occupations scoring {HIGH_EXPOSURE} or more "
+        f"out of 10 for generative-AI exposure.</li>"]
+    if hi:
+        big = max(hi, key=lambda r: r["jobs"])
+        items.append(
+            f"<li>The largest of those occupations in {esc(name)} is "
+            f"<strong>{esc(big['title'])}</strong> ({big['exposure']}/10, "
+            f"{big['jobs']:,} workers).</li>")
+    inds = [i for i in st["industries"] if i["avg"] is not None and total and i["jobs"] >= 0.01 * total]
+    if len(inds) >= 2:
+        top_i = max(inds, key=lambda i: i["avg"])
+        low_i = min(inds, key=lambda i: i["avg"])
+        items.append(
+            f"<li>By industry, exposure is highest in <strong>{esc(top_i['name'])}</strong> "
+            f"(average {top_i['avg']:.1f}/10) and lowest in <strong>{esc(low_i['name'])}</strong> "
+            f"({low_i['avg']:.1f}/10).</li>")
+    items.append(
+        f"<li>The employment-weighted average exposure across {st['total']} occupations is "
+        f"<strong>{st['weighted_avg']:.1f}/10</strong>.</li>")
+    lc, lr = st["loss_counts"], st["loss_rates"]
+    if lc["mid"]:
+        items.append(
+            f"<li>{SITE_NAME}&rsquo;s 2030 scenarios put AI-driven job losses in {esc(name)} at "
+            f"<strong>{human_count(lc['low'])}</strong> (low), <strong>{human_count(lc['mid'])}</strong> "
+            f"(central) and <strong>{human_count(lc['high'])}</strong> (high) &mdash; "
+            f"{lr['low'] * 100:.1f}&ndash;{lr['high'] * 100:.1f}% of the workforce. These are "
+            f"illustrative scenarios, not forecasts.</li>")
+    return (f'<section class="key-findings" aria-labelledby="kf-h">'
+            f'<h2 id="kf-h">Key findings: {esc(name)}, {EDITION} edition</h2>'
+            f'<ul>{"".join(items)}</ul>'
+            f'<p class="kf-meta">{SITE_NAME} &middot; {st["total"]} occupations &middot; data year '
+            f'{DATA_YEAR} &middot; exposure from ILO Working Paper 140 and Eloundou et al. (2023) &middot; '
+            f'<a href="#cite">cite this page</a></p></section>')
+
+
+def all_occupations_html(name, rows, has_pay, symbol, taken_ids):
+    """Every occupation as a crawlable table row with a stable id.
+
+    Only the top/bottom 20 used to be in the HTML; the other 400-800 per country
+    existed only in the JS-loaded data.json, which most AI crawlers never run.
+    The ids also make the /country/{c}/#{occupation} links that the report pages
+    and the already-distributed PDFs use actually land somewhere: none of them
+    resolved before."""
+    items = sorted(rows, key=lambda r: (-(r["exposure"] if r["exposure"] is not None else -1),
+                                        -(r["jobs"] or 0), r["title"] or ""))
+    head = ("<tr><th>Occupation</th><th>Code</th><th>Industry</th><th>Exposure</th>"
+            + ("<th class='num'>Average annual pay</th>" if has_pay else "")
+            + "<th class='num'>Employed</th></tr>")
+    # The source data reuses one slug for several codes (AU "management-consultant"
+    # is both 224711 and 224713). The highest-ranked row keeps the bare slug, which is
+    # what the reports link to and what the map highlights; the rest get slug-code.
+    body, seen, n_alt = [], set(taken_ids), 0
+    for r in items:
+        slug = r.get("slug")
+        rid = ""
+        for cand in (slug, f"{slug}-{r['anzsco']}" if slug and r.get("anzsco") else None):
+            if cand and cand not in seen:
+                rid = f' id="{esc(cand)}"'
+                seen.add(cand)
+                n_alt += cand != slug
+                break
+        pay = ""
+        if has_pay:
+            cell = (symbol + format(r["pay"], ",")) if r["pay"] is not None else "&mdash;"
+            pay = f"<td class='num'>{cell}</td>"
+        body.append(
+            f"<tr class='occ-row'{rid}><td>{esc(r['title'])}</td><td>{esc(r['anzsco'])}</td>"
+            f"<td>{esc(r['category_name'] or '')}</td><td>{exp_chip(r['exposure'])}</td>{pay}"
+            f"<td class='num'>{fmt_int(r['jobs'])}</td></tr>")
+    if n_alt:
+        print(f"  {name}: {n_alt} rows share a slug with a higher-ranked row; anchored as slug-code")
+    table = f"<table><thead>{head}</thead><tbody>{''.join(body)}</tbody></table>"
+    return ('<div id="all-occupations">'
+            + collapsible_table(f"All {len(items)} occupations in {esc(name)}, ranked by AI exposure",
+                                table, len(items))
+            + '<p class="meta-line">Every occupation has its own link (this page&rsquo;s address + '
+              '<code>#occupation-name</code>). Use the search box on the map to jump to any job.</p></div>')
+
+
+def cite_html(cc, name):
+    return (f'<h3 id="cite">How to cite this page</h3>'
+            f'<div class="cite-box">{SITE_NAME} ({EDITION}). <em>{esc(name)} AI Job Risk Map, '
+            f'{EDITION} edition</em> (data year {DATA_YEAR}). {country_url(cc)}</div>'
+            f'<p class="meta-line">Exposure scores derive from ILO Working Paper 140 (2025) and '
+            f'Eloundou et al. (2023), &ldquo;GPTs are GPTs&rdquo;. Maps and data are licensed '
+            f'CC&nbsp;BY&nbsp;4.0 &mdash; reuse them freely with a link back.</p>')
+
+
+# Sidebar widgets, rendered at build time. They were filled by JS only, so the
+# HTML carried their labels ("Exposure by pay", "Wages exposed") with no numbers
+# -- exactly the figures AI answers like to quote. The template's computeStats()
+# skips any widget marked data-ssr, so this is the single implementation.
+
+def _rgba(score, a):
+    r, g, b = exp_rgb(score)
+    return f"rgba({r},{g},{b},{a})"
+
+
+def fmt_num(n):
+    """Port of the template's formatNumber()."""
+    if n is None:
+        return "&mdash;"
+    if n >= 1e6:
+        return f"{n / 1e6:.1f}M"
+    if n >= 1000:
+        return f"{int(n / 1000 + 0.5)}K"
+    return f"{n:,}"
+
+
+def fmt_money_short(v, symbol):
+    if v >= 1e9:
+        return f"{symbol}{v / 1e9:.1f}B"
+    if v >= 1e6:
+        return f"{symbol}{v / 1e6:.1f}M"
+    if v >= 1e3:
+        return f"{symbol}{v / 1e3:.0f}K"
+    return f"{symbol}{v:,.0f}"
+
+
+def pay_bands(rows):
+    """Worker-weighted pay quintiles for this country.
+
+    The JS used fixed nominal bands (<50K ... 130K+) in local currency, which only
+    works for currencies near the dollar: 13 of the 26 countries with pay data
+    put 80-100% of workers in a single band (Italy 95% under 50K; the Nordics,
+    Hungary and Czechia 100% in "130K+"). Each band here holds roughly a fifth
+    of workers, whatever the currency. Occupations are atomic, so a band is the
+    set of occupations whose cumulative-worker midpoint falls in that fifth."""
+    paid = sorted((r for r in rows if r["pay"] is not None and r["jobs"]), key=lambda r: r["pay"])
+    if len(paid) < 5:
+        return []
+    tot = sum(r["jobs"] for r in paid)
+    groups, cum = [[] for _ in range(5)], 0
+    for r in paid:
+        groups[min(4, int((cum + r["jobs"] / 2) / tot * 5))].append(r)
+        cum += r["jobs"]
+    groups = [g for g in groups if g]
+    out = []
+    for i, g in enumerate(groups):
+        jobs = sum(r["jobs"] for r in g)
+        sc = [r for r in g if r["exposure"] is not None]
+        wc = sum(r["jobs"] for r in sc)
+        avg = sum(r["exposure"] * r["jobs"] for r in sc) / wc if wc else 0.0
+        out.append({"lo": g[0]["pay"], "hi_next": groups[i + 1][0]["pay"] if i + 1 < len(groups) else None,
+                    "share": jobs / tot, "avg": avg})
+    return out
+
+
+def sidebar_widgets(st, rows, currency, symbol):
+    """HTML for the four JS-only sidebar widgets, keyed by template placeholder."""
+    total = st["total_jobs"]
+    hist = [0] * 11
+    for r in rows:
+        if r["exposure"] is not None and r["jobs"]:
+            hist[r["exposure"]] += r["jobs"]
+    mx = max(hist) or 1
+    histogram = "".join(
+        f'<div class="bar" style="height:{max(2, c / mx * 100):.1f}%;background:{_rgba(i, 0.7)}" '
+        f'title="{i}: {fmt_num(c)} jobs"></div>' for i, c in enumerate(hist))
+    tiers = [("Minimal", 0, 1, 0.5), ("Low", 2, 3, 2.5), ("Moderate", 4, 5, 4.5),
+             ("High", 6, 7, 6.5), ("Very high", 8, 10, 9)]
+    tier_html = ""
+    for nm, lo, hi, col in tiers:
+        j = sum(r["jobs"] for r in rows if r["exposure"] is not None and r["jobs"] and lo <= r["exposure"] <= hi)
+        pct = j / total * 100 if total else 0
+        tier_html += (f'<div class="tier-row"><div class="tier-color" style="background:{_rgba(col, 1)}"></div>'
+                      f'<span class="tier-name">{nm} ({lo}-{hi})</span>'
+                      f'<span class="tier-jobs">{fmt_num(j)}</span>'
+                      f'<span class="tier-pct">{pct:.0f}%</span></div>')
+    has_pay = st["has_pay"]
+    bands = pay_bands(rows) if has_pay else []
+    pay_html = ""
+    for i, b in enumerate(bands):
+        if i == 0 and b["hi_next"] is not None:
+            label = f"&lt;{fmt_money_short(b['hi_next'], symbol)}"
+        elif b["hi_next"] is None:
+            label = f"{fmt_money_short(b['lo'], symbol)}+"
+        else:
+            label = f"{fmt_money_short(b['lo'], symbol)}&ndash;{fmt_money_short(b['hi_next'], symbol)}"
+        pay_html += (f'<div class="hbar-row" title="{b["share"]:.0%} of paid workers">'
+                     f'<span class="hbar-label">{label}</span>'
+                     f'<div class="hbar-track"><div class="hbar-fill" style="width:{b["avg"] * 10:.1f}%;'
+                     f'background:{_rgba(b["avg"], 0.8)}"></div></div>'
+                     f'<span class="hbar-val">{b["avg"]:.1f}</span></div>')
+    wages = sum(r["jobs"] * r["pay"] for r in rows
+                if r["exposure"] is not None and r["exposure"] >= HIGH_EXPOSURE and r["jobs"] and r["pay"])
+    bn = wages / 1e9
+    wages_txt = (f"{symbol}{bn / 1000:.1f}T" if bn >= 1000 else f"{symbol}{bn:.0f}B")
+    hide = "" if (has_pay and bands) else ' style="display:none"'
+    return {
+        "__HISTOGRAM__": histogram, "__TIERBAR__": tier_html,
+        "__PAYTITLE__": f"Exposure by pay ({currency})", "__PAYCHART__": pay_html,
+        "__PAYSEC_STYLE__": hide, "__WAGES__": wages_txt if has_pay else "&mdash;",
+        "__WAGESSEC_STYLE__": "" if has_pay else ' style="display:none"',
+    }
+
+
+def fill_sidebar(page, name, st, rows, currency, symbol):
+    for k, v in sidebar_widgets(st, rows, currency, symbol).items():
+        page = page.replace(k, v)
+    return page.replace("__HEADLINE__", headline_sentence(name, st, rows))
+
+
+def static_content(cc, name, st, summary_html, present, faqs, rows):
     updated = datetime.now().strftime("%d %B %Y").lstrip("0")
     top_tbl = occ_table(st["top"], st["has_pay"], COUNTRY_META[cc][2])
     bot_tbl = occ_table(st["bottom"], st["has_pay"], COUNTRY_META[cc][2])
@@ -1011,7 +1264,12 @@ def static_content(cc, name, st, summary_html, present, faqs):
         f"{len(st['top'])} jobs most exposed to AI in {esc(name)}", top_tbl, len(st["top"]))
     bot_block = collapsible_table(
         f"{len(st['bottom'])} jobs least exposed to AI in {esc(name)}", bot_tbl, len(st["bottom"]))
-    return f"""<h2>AI job risk in {esc(name)}</h2>
+    # Ids the template and this block already use; occupation anchors must not clash.
+    taken = {"download", "industries", "job-loss-2030", "jl-top", "cite", "kf-h", "all-occupations",
+             "canvas", "sidebar", "tooltip", "histogram", "tierBar", "payChart", "statWages"}
+    taken |= {f"ind-{i['slug']}" for i in st["industries"]}
+    return f"""{key_findings_html(cc, name, st, rows)}
+<h2>AI job risk in {esc(name)}</h2>
 {summary_html}
 <p class="meta-line">Data coverage: {st['scored']} of {st['total']} occupations scored &middot; Last updated {updated}</p>
 
@@ -1019,6 +1277,7 @@ def static_content(cc, name, st, summary_html, present, faqs):
 
 {top_block}
 {bot_block}
+{all_occupations_html(name, rows, st["has_pay"], COUNTRY_META[cc][2], taken)}
 
 <h3 id="industries">AI exposure by industry</h3>
 {ind_tbl}
@@ -1033,6 +1292,7 @@ def static_content(cc, name, st, summary_html, present, faqs):
 
 <h3>Data sources &amp; authority for {esc(name)}</h3>
 <p>{source_paragraph(cc, name)} <a href="/methodology.html">Full methodology &amp; all-country data sources &rarr;</a></p>
+{cite_html(cc, name)}
 
 {map_dl}
 """
@@ -2247,7 +2507,7 @@ def main():
         }
         summary = summaries.get(cc) or fallback_summary(name, st)
         faqs = country_faqs(name, st)
-        content = static_content(cc, name, st, summary, present, faqs)
+        content = static_content(cc, name, st, summary, present, faqs, rows)
 
         title = f"{name} AI Job Risk Map — which jobs are most exposed to AI"
         desc = (f"See how exposed {name}'s jobs are to generative AI: {st['total_jobs']:,} workers "
@@ -2285,6 +2545,7 @@ def main():
                 .replace("__NOSCRIPT__", build_noscript(name, st))
                 .replace("__STATIC_CONTENT__", content)
                 .replace("__FOOTER__", build_footer()))
+        page = fill_sidebar(page, name, st, rows, currency, symbol)
         with open(os.path.join(cdir, "index.html"), "w", encoding="utf-8") as f:
             f.write(page)
         with open(os.path.join(cdir, "favicon.svg"), "w", encoding="utf-8") as f:
@@ -2315,6 +2576,7 @@ def main():
                  .replace("__NOSCRIPT__", build_noscript(name, st))
                  .replace("__STATIC_CONTENT__", "")
                  .replace("__FOOTER__", ""))
+        epage = fill_sidebar(epage, name, st, rows, currency, symbol)
         edir = os.path.join(DIST, "embed", slug)
         os.makedirs(edir, exist_ok=True)
         with open(os.path.join(edir, "index.html"), "w", encoding="utf-8") as f:

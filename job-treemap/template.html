@@ -128,6 +128,17 @@ body {
 /* Bridge line: ties the brand term "risk" to the metric "exposure" so the two are
    explicitly one thing (SEO/GEO + honesty), not mixed terminology. */
 #sidebar .bridge { font-size: 12px; color: var(--fg2); margin-top: 10px; line-height: 1.5; }
+#sidebar .headline { font-size: 12.5px; color: var(--fg); margin-top: 10px; line-height: 1.45; }
+#sidebar .headline b { color: #e6961e; font-size: 14px; }
+.content .key-findings { background: rgba(230,150,30,0.06); border: 1px solid rgba(230,150,30,0.25); border-radius: 12px; padding: 16px 20px 12px; margin: 0 0 28px; }
+.content .key-findings h2 { margin-top: 0; font-size: 19px; }
+.content .key-findings ul { margin: 8px 0 6px; padding-left: 20px; }
+.content .key-findings li { margin: 6px 0; line-height: 1.55; }
+.content .key-findings .kf-meta { font-size: 12px; color: var(--fg2); margin: 8px 0 0; }
+.content .cite-box { background: rgba(255,255,255,0.04); border-left: 3px solid #e6961e; border-radius: 0 8px 8px 0; padding: 10px 14px; font-size: 13.5px; margin: 8px 0; }
+.content tr.occ-row { scroll-margin-top: 90px; }
+.content tr.occ-row.flash td { animation: occflash 2.6s ease-out; }
+@keyframes occflash { 0%, 35% { background: rgba(230,150,30,0.28); } 100% { background: transparent; } }
 #sidebar .bridge b { color: var(--fg); font-weight: 600; }
 #sidebar .subtitle a { color: var(--fg2); }
 
@@ -342,6 +353,7 @@ body.embed .site-footer { display: none; }
   <div>
     <h1 id="pageTitle">__H1__</h1>
     <div class="subtitle" id="subtitleInfo">__SUBTITLE__</div>
+    __HEADLINE__
     <p class="bridge">We score each job&rsquo;s <b>AI risk</b> by its <b>exposure</b> to generative AI &mdash; how much of its day-to-day tasks AI can already do, from 0 to 10.</p>
   </div>
 
@@ -376,23 +388,24 @@ body.embed .site-footer { display: none; }
 
   <div class="stat-section">
     <h3>Jobs by exposure (weighted by employment)</h3>
-    <div class="histogram" id="histogram"></div>
+    <div class="histogram" id="histogram" data-ssr="1">__HISTOGRAM__</div>
     <div class="hist-labels"><span>0</span><span>5</span><span>10</span></div>
   </div>
 
   <div class="stat-section">
     <h3>Breakdown</h3>
-    <div class="tier-bar" id="tierBar"></div>
+    <div class="tier-bar" id="tierBar" data-ssr="1">__TIERBAR__</div>
   </div>
 
-  <div class="stat-section" id="paySection">
-    <h3 id="payChartTitle">Exposure by pay</h3>
-    <div class="hbar-chart" id="payChart"></div>
+  <div class="stat-section" id="paySection"__PAYSEC_STYLE__>
+    <h3 id="payChartTitle">__PAYTITLE__</h3>
+    <div class="hbar-chart" id="payChart" data-ssr="1">__PAYCHART__</div>
+    <div class="stat-label">pay bands each hold about a fifth of workers</div>
   </div>
 
-  <div class="stat-section" id="wagesSection">
+  <div class="stat-section" id="wagesSection"__WAGESSEC_STYLE__>
     <h3>Wages exposed</h3>
-    <div class="stat-big" id="statWages">&mdash;</div>
+    <div class="stat-big" id="statWages" data-ssr="1">__WAGES__</div>
     <div class="stat-label">annual wages in high-exposure jobs (7+)</div>
   </div>
 
@@ -844,10 +857,13 @@ function computeStats() {
   // Hide salary-dependent widgets when the country has no wage data (e.g. JP, KR),
   // rather than rendering misleading $0 figures.
   const hasPay = data.some(d => d.pay != null);
+  // build.py renders the histogram / breakdown / pay / wages widgets into the HTML
+  // (crawlable, and with currency-independent pay bands); don't overwrite them.
+  const ssr = !!document.getElementById("histogram").dataset.ssr;
   const paySec = document.getElementById("paySection");
   const wagesSec = document.getElementById("wagesSection");
-  if (paySec) paySec.style.display = hasPay ? "" : "none";
-  if (wagesSec) wagesSec.style.display = hasPay ? "" : "none";
+  if (!ssr && paySec) paySec.style.display = hasPay ? "" : "none";
+  if (!ssr && wagesSec) wagesSec.style.display = hasPay ? "" : "none";
   // 薪资/前景配色各需对应数据；按国分别显隐按钮，缺则回退风险配色。
   computeSalaryRank();
   computeOutlookRank();
@@ -887,6 +903,7 @@ function computeStats() {
   for (const d of data) { if (d.exposure != null && d.exposure >= 7 && d.jobs && d.pay) wagesExposed += d.jobs * d.pay; }
   document.getElementById("statTotalJobs").textContent = totalJobs >= 1e6 ? (totalJobs / 1e6).toFixed(1) + "M" : formatNumber(totalJobs);
   document.getElementById("statAvgExposure").innerHTML = `<span style="color:${exposureColorCSS(weightedAvg, 1)}">${weightedAvg.toFixed(1)}</span>`;
+  if (ssr) return;
   const maxHist = Math.max(...histogram);
   document.getElementById("histogram").innerHTML = histogram.map((count, i) => {
     const hh = maxHist > 0 ? (count / maxHist * 100) : 0;
@@ -952,6 +969,7 @@ function loadCountry() {
   fetch(url).then(r => r.json()).then(d => {
     data = d; highlighted = null; hovered = null;
     computeStats(); resize();
+    markHashTile();
   });
 }
 
@@ -999,6 +1017,33 @@ document.querySelectorAll(".tbl-toggle").forEach(btn => {
     btn.textContent = open ? "Show less" : "Show all " + (wrap.dataset.count || "");
   });
 });
+
+// ── Occupation deep links: /country/{c}/#{occupation} ──
+// Report pages and the PDFs link every occupation here. Rows past the 5th sit in
+// a CSS-collapsed table the browser cannot scroll to, so open that table, bring
+// the row into view and flash it, then mark the tile once the map data is in.
+function hashSlug() {
+  try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ""; }
+}
+function focusOccupation() {
+  const slug = hashSlug();
+  const row = slug && document.getElementById(slug);
+  if (!row || !row.classList.contains("occ-row")) return;
+  const wrap = row.closest(".tbl-wrap");
+  if (wrap && !wrap.classList.contains("open")) {
+    wrap.classList.add("open");
+    const b = wrap.querySelector(".tbl-toggle"); if (b) b.textContent = "Show less";
+  }
+  row.scrollIntoView({ block: "center" });
+  row.classList.remove("flash"); void row.offsetWidth; row.classList.add("flash");
+  markHashTile();
+}
+function markHashTile() {
+  const slug = hashSlug();
+  if (slug && data.some(d => d.slug === slug)) { highlighted = slug; draw(); }
+}
+window.addEventListener("hashchange", focusOccupation);
+focusOccupation();
 
 // ── "Embed this map" button (country page) -> modal with iframe code + copy ──
 (function () {
