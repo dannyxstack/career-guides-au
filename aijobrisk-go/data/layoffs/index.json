@@ -15,12 +15,12 @@
  ],
  "sources": {
   "news": {
-   "added": 21,
-   "items": 187,
+   "added": 18,
+   "items": 198,
    "judge_failed": 0,
-   "judged": 102,
-   "last_ok": "2026-12-22",
-   "merged": 26
+   "judged": 86,
+   "last_ok": "2026-12-23",
+   "merged": 18
   },
   "warn-CA": {
    "error": "HTTPError: 403 Client Error: Forbidden for url: https://edd.ca.gov/siteassets/files/jobs_and_training/warn/warn_report1.xlsx",
@@ -30,15 +30,15 @@
   },
   "warn-TX": {
    "events_in_window": 32,
-   "last_ok": "2026-12-22",
+   "last_ok": "2026-12-23",
    "rows": 34
   },
   "warn-WA": {
    "events_in_window": 68,
-   "last_ok": "2026-12-22",
+   "last_ok": "2026-12-23",
    "rows": 75
   }
  },
- "total": 3655,
- "updated": "2026-12-22T14:32:58Z"
+ "total": 3667,
+ "updated": "2026-12-23T14:15:40Z"
 }
