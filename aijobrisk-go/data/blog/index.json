@@ -1,6 +1,48 @@
 {
   "posts": [
     {
+      "slug": "the-ai-skills-employers-are-paying-up-for-right-now",
+      "title": "The AI skills employers are paying up for right now",
+      "dek": "Demand is shifting from novelty prompting to measurable, workflow-ready AI competence — and it is reshaping which occupations see their tasks augmented versus automated.",
+      "type": "post",
+      "published_at": "2027-01-07",
+      "updated_at": "2027-01-07",
+      "featured": false,
+      "author": "editorial",
+      "hero_image": "/static/blog/the-ai-skills-employers-are-paying-up-for-right-now.svg",
+      "hero_alt": "The AI skills employers are paying up for right now",
+      "hero_credit": "",
+      "tags": [
+        "hiring",
+        "reskilling",
+        "augmentation",
+        "new-roles"
+      ],
+      "related_slugs": [
+        "financial-analyst",
+        "compliance-officer",
+        "marketing-manager",
+        "data-analyst"
+      ],
+      "related_sectors": [
+        "finance",
+        "professional",
+        "information",
+        "management"
+      ],
+      "related_countries": [
+        "US",
+        "UK",
+        "DE",
+        "CA",
+        "AU",
+        "SG"
+      ],
+      "reading_min": 4,
+      "word_count": 784,
+      "toc": "<div class=\"toc\">\n<ul>\n<li><a href=\"#the-ai-skills-premium-is-about-judgment-not-magic-words\">The AI skills premium is about judgment, not magic words</a><ul>\n<li><a href=\"#what-employers-actually-list\">What employers actually list</a></li>\n<li><a href=\"#the-premium-is-uneven-and-that-is-the-point\">The premium is uneven — and that is the point</a></li>\n<li><a href=\"#where-ai-skills-show-up-in-job-architecture\">Where AI skills show up in job architecture</a></li>\n<li><a href=\"#what-this-means-for-hiring-and-development\">What this means for hiring and development</a></li>\n</ul>\n</li>\n<li><a href=\"#takeaway-the-premium-is-for-accountable-ai-use\">Takeaway: the premium is for accountable AI use</a></li>\n</ul>\n</div>\n"
+    },
+    {
       "slug": "designers-and-ai-shifting-from-production-to-direction",
       "title": "Designers and AI: shifting from production to direction",
       "dek": "AI tools are automating routine design tasks, pushing human designers toward roles that emphasize creative direction, curation, and strategic judgement.",
