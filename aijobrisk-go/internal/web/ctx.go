@@ -52,8 +52,11 @@ func (c *Ctx) OGTypeOr() string {
 	return "website"
 }
 
-func (c *Ctx) Tr(s string) string    { return data.Tr(s, c.CL) }
-func (c *Ctx) WithL(p string) string { return i18n.WithL(c.Loc, p) }
+func (c *Ctx) Tr(s string) string { return data.Tr(s, c.CL) }
+
+// TrAdopt 翻译并代入采纳率图年份（{year} 现在、{from}/{to} 首末年）。
+func (c *Ctx) TrAdopt(s string) string { return data.TrAdoptYears(s, c.CL) }
+func (c *Ctx) WithL(p string) string   { return i18n.WithL(c.Loc, p) }
 
 // RobotsNoindex 是否输出 noindex：n.e.c. 降权页（Noindex）或翻译未完整的显示语言。
 func (c *Ctx) RobotsNoindex() bool { return c.Noindex || !i18n.IsIndexable(c.Loc) }

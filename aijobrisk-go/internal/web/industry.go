@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strconv"
+	"strings"
 
 	"aijobrisk/internal/data"
 	"aijobrisk/internal/i18n"
@@ -166,12 +168,13 @@ func buildIndustryFAQ(ctx *Ctx, secName, cc, sectorID string, occs []data.Sector
 
 	// 采纳率
 	if s, ok := data.AdoptionSector(cc, sectorID); ok {
-		cur, ok1 := industryValAt(s, 2026)
-		fut, ok2 := industryValAt(s, 2031)
+		base := data.AdoptionBaseYear()
+		cur, ok1 := industryValAt(s, float64(base))
+		fut, ok2 := industryValAt(s, float64(base+5))
 		if ok1 && ok2 {
 			a := fmt.Sprintf("%s %d%% %s %d%% %s", data.Tr("Around", CL), cur,
 				data.Tr("of firms in this sector currently use AI in a business function, projected to reach about", CL),
-				fut, data.Tr("by 2031.", CL))
+				fut, strings.ReplaceAll(data.Tr("by {year}.", CL), "{year}", strconv.Itoa(base+5)))
 			if data.AdoptionUSOnly(cc) {
 				a += " " + data.Tr("(US benchmark; national data pending.)", CL)
 			}

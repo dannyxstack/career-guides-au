@@ -9,15 +9,15 @@ Real anchors baked in below:
   * National biweekly series 2023-09 → 2025-10 (BTOS "AI in producing goods or
     services" question; via EIG-Research/ai-btos) — used to fit the diffusion
     TIMING (logistic k, t0).
-  * Per-sector "currently use AI" (QID 7) and "will use in 6 months" (QID 24),
-    latest BTOS period 202525, from the official Sector.xlsx (+ 3 sectors from
-    the EIG fig3 extract). These set each sector's LEVEL.
+  * Per-sector "currently use AI" (QID 7) and "will use in 6 months" (QID 24, now 28),
+    latest BTOS period 202625 (QID 28 since the 2026 renumbering), from the
+    official Sector.xlsx. These set each sector's LEVEL.
 
 Method (transparent, documented): a logistic diffusion curve
     p(t) = L / (1 + exp(-k (t - t0)))
 shares the nationally-fitted timing (k, t0); each sector's ceiling L is solved
 so the curve passes through its real current level. Values are emitted for
-2021–2031; anything after 2026 is flagged projected (dashed). 2021–2023 is a
+BASE_YEAR±5 years; anything after BASE_YEAR is flagged projected (dashed). 2021–2023 is a
 back-cast (AI adoption was negligible pre-ChatGPT). Non-US countries reuse the
 US trajectory scaled by a per-country multiplier (default 1.0 = US-benchmarked,
 pending national data).
@@ -41,26 +41,34 @@ NATIONAL = [
 ]
 
 # ── Real BTOS per-sector levels: id -> (current %, +6mo %) ────────────────────
-# Source: BTOS Sector.xlsx QID7/QID24, period 202525 (~end 2025); manufacturing,
-# retail, transport from EIG fig3 (same vintage). management/government are
-# proxies (BTOS suppresses / excludes public administration) — see PROXY.
+# Source: official BTOS Sector.xlsx, QID7 ("currently use", any business function)
+# and QID28 ("will use in the next six months"; was QID24), period 202625
+# (reference 2026-11-16 → 11-29, released 2026-12-17). Census now labels the
+# question "Super Intelligence or SI (formerly Artificial Intelligence or AI)";
+# question ID and wording are otherwise unchanged, so the series is treated as
+# continuous. Agriculture is suppressed ("S") in 202625 and keeps its 202525
+# value (see ANCHOR_T). management/government are proxies (BTOS suppresses /
+# excludes public administration), scaled by national growth since 202525.
 SECTORS = {
-    "information": (32.1, 39.3), "professional": (32.0, 35.0),
-    "finance": (29.4, 33.3), "real-estate": (24.3, 26.6),
-    "education": (23.6, 30.0), "health": (21.4, 24.9),
-    "utilities": (18.1, 18.9), "arts": (17.7, 23.9),
-    "admin-support": (14.2, 17.2), "wholesale": (13.4, 19.0),
-    "retail": (12.8, 16.3), "manufacturing": (11.6, 17.0),
-    "other-services": (9.7, 11.4), "construction": (9.3, 13.4),
-    "mining": (8.3, 8.8), "agriculture": (7.9, 9.0),
-    "hospitality": (7.8, 11.0), "transport": (7.2, 9.9),
-    "management": (17.3, 21.0), "government": (11.0, 14.0),
+    "information": (48.7, 55.6), "professional": (43.2, 47.0),
+    "finance": (36.5, 42.4), "real-estate": (29.9, 35.1),
+    "education": (35.4, 39.3), "health": (26.4, 32.3),
+    "utilities": (18.4, 24.0), "arts": (21.7, 25.8),
+    "admin-support": (22.5, 25.9), "wholesale": (20.7, 27.7),
+    "retail": (20.2, 23.5), "manufacturing": (24.8, 28.4),
+    "other-services": (16.2, 18.5), "construction": (15.6, 19.2),
+    "mining": (9.5, 10.6), "agriculture": (7.9, 9.0),
+    "hospitality": (12.0, 16.7), "transport": (11.8, 15.3),
+    "management": (24.7, 29.0), "government": (15.7, 20.0),
 }
 PROXY = {"management", "government"}
 
-NATIONAL_NOW = 17.3   # BTOS national "any business function", ~end 2025
-T_NOW = 2025.96       # anchor time for per-sector "current" (period 202525)
-YEARS = list(range(2021, 2032))   # past 5y … future 5y (relative to 2026)
+NATIONAL_NOW = 24.7   # BTOS national QID7 "Yes", period 202625
+T_NOW = 2026.89       # anchor time for per-sector "current" (period 202625)
+# Sectors whose latest value is suppressed keep an older anchor (value, time).
+ANCHOR_T = {"agriculture": 2025.96}   # 202525
+BASE_YEAR = 2027      # "now" on the charts: values after this are projected
+YEARS = list(range(BASE_YEAR - 5, BASE_YEAR + 6))   # past 5y … future 5y
 CEIL = 92.0           # logistic saturation ceiling (no sector reaches 100%)
 
 
@@ -90,17 +98,23 @@ def fit_logistic_timing(series):
     return best[2], best[3]
 
 
-def logistic_L_from_current(current, k, t0):
-    """Solve L so the curve hits `current` at T_NOW."""
-    return current * (1 + math.exp(-k * (T_NOW - t0)))
+def logistic_L_from_current(current, k, t0, t_now=T_NOW):
+    """Solve L so the curve hits `current` at t_now."""
+    return current * (1 + math.exp(-k * (t_now - t0)))
 
 
-def series_for(current, k, t0):
-    L = min(logistic_L_from_current(current, k, t0), CEIL)
+def series_for(current, k, t0, t_now=T_NOW):
+    L = logistic_L_from_current(current, k, t0, t_now)
+    if L > CEIL:
+        # High-adoption sector: capping L alone would make the curve undershoot
+        # its measured value. Keep L at the ceiling and shift this sector's
+        # timing instead, so the curve still passes through `current` at t_now.
+        L = CEIL
+        t0 = t_now + math.log(CEIL / current - 1) / k
     out = []
     for y in YEARS:
         p = L / (1 + math.exp(-k * (y - t0)))
-        out.append([y, round(p, 1), 1 if y > 2026 else 0])
+        out.append([y, round(p, 1), 1 if y > BASE_YEAR else 0])
     return out
 
 
@@ -108,22 +122,23 @@ def main():
     k, t0 = fit_logistic_timing(NATIONAL)
     doc = {
         "source": "US Census Bureau, Business Trends and Outlook Survey (BTOS) — "
-                  "AI use in any business function (QID7/QID24); national series via "
-                  "EIG-Research/ai-btos.",
+                  "AI use in any business function (QID7/QID28, period 202625); "
+                  "early national series via EIG-Research/ai-btos.",
         "source_url": "https://www.census.gov/programs-surveys/btos.html",
         "definition": "Share of firms using AI in any of their business functions.",
         "measured_from": 2023.7,
-        "measured_to": 2026.5,
+        "measured_to": T_NOW,
+        "base_year": BASE_YEAR,
         "note": "Metric is firm AI-adoption (BTOS), not task exposure. The curve is a "
                 "logistic diffusion model sharing the nationally-fitted timing, scaled to "
-                "each sector's measured current level; values after 2026 are projected and "
-                "2021-2023 is back-cast. Non-US countries reuse the US trajectory (pending "
+                "each sector's measured current level; values after " + str(BASE_YEAR) + " are projected and "
+                "pre-2023 values are back-cast. Non-US countries reuse the US trajectory (pending "
                 "national data).",
         "fit": {"k": round(k, 3), "t0": round(t0, 3), "t_now": T_NOW, "ceiling": CEIL},
         "years": YEARS,
         "proxy_sectors": sorted(PROXY),
         "all": series_for(NATIONAL_NOW, k, t0),
-        "sectors": {sid: series_for(cur, k, t0) for sid, (cur, _exp) in SECTORS.items()},
+        "sectors": {sid: series_for(cur, k, t0, ANCHOR_T.get(sid, T_NOW)) for sid, (cur, _exp) in SECTORS.items()},
         "sector_anchor": {sid: {"current": cur, "exp6mo": exp} for sid, (cur, exp) in SECTORS.items()},
         "country_mult": {"US": 1.0, "_default": 1.0},
     }

@@ -1,9 +1,14 @@
 package data
 
+import (
+	"strconv"
+	"strings"
+)
+
 // —— 行业 AI 采纳率（渗透率）时间序列 ——
 // 指标 = 使用 AI 于任何业务环节的企业占比（美国普查局 BTOS 定义）。
 // 数据由 scripts/build_industry_ai_adoption.py 生成 industry_ai_adoption.json：
-// BTOS 真实行业锚点 + logistic 扩散曲线拟合，2021–2031（>2026 为预测=虚线）。
+// BTOS 真实行业锚点 + logistic 扩散曲线拟合，base_year±5 年（>base_year 为预测=虚线）。
 // 非美国国家按 country_mult 缩放（默认 1.0 = 以美国为基准，待补各国数据）。
 
 type adoptionDoc struct {
@@ -11,6 +16,7 @@ type adoptionDoc struct {
 	SourceURL   string                  `json:"source_url"`
 	Definition  string                  `json:"definition"`
 	MeasuredTo  float64                 `json:"measured_to"`
+	BaseYear    int                     `json:"base_year"`
 	Note        string                  `json:"note"`
 	Years       []int                   `json:"years"`
 	All         [][3]float64            `json:"all"`
@@ -77,6 +83,31 @@ func AdoptionIsProxy(id string) bool {
 }
 
 // AdoptionSource / AdoptionDefinition 供图注与方法论。
-func AdoptionSource() string     { return adoption.Source }
-func AdoptionDefinition() string { return adoption.Definition }
+func AdoptionSource() string { return adoption.Source }
+
+// AdoptionBaseYear 图表的「现在」年份：之后为预测（虚线）。旧数据无此字段时回退 2026。
+func AdoptionBaseYear() int {
+	if adoption.BaseYear > 0 {
+		return adoption.BaseYear
+	}
+	return 2026
+}
+
+// AdoptionYearRange 序列首末年份（图表标题用）。
+func AdoptionYearRange() (int, int) {
+	if n := len(adoption.Years); n > 1 {
+		return adoption.Years[0], adoption.Years[n-1]
+	}
+	b := AdoptionBaseYear()
+	return b - 5, b + 5
+}
+
+// TrAdoptYears 翻译含 {year}/{from}/{to} 占位符的文案并代入采纳率图的年份，
+// 使年份滚动时无需重翻译文。
+func TrAdoptYears(s, locale string) string {
+	from, to := AdoptionYearRange()
+	return strings.NewReplacer("{year}", strconv.Itoa(AdoptionBaseYear()),
+		"{from}", strconv.Itoa(from), "{to}", strconv.Itoa(to)).Replace(Tr(s, locale))
+}
+func AdoptionDefinition() string    { return adoption.Definition }
 func AdoptionUSOnly(cc string) bool { return cc != "US" && adoptionMult(cc) == adoptionMult("US") }
