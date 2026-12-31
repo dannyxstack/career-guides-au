@@ -62,7 +62,7 @@ var migInfoSpecial = map[string]MigInfo{
 }
 
 // EU 各国官方移民门户（Blue Card 走 EU Immigration Portal 权威源）。
-const euImmigrationPortal = "https://immigration-portal.ec.europa.eu/index_en"
+const euImmigrationPortal = "https://home-affairs.ec.europa.eu/policies/migration-and-asylum/eu-immigration-portal_en"
 
 // MigrationInfoOf 返回 ②档国家的本地化说明；非 ②档返回 (MigInfo{}, false)。
 func MigrationInfoOf(cc, locale string) (MigInfo, bool) {
