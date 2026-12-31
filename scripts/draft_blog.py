@@ -166,10 +166,17 @@ def draft_one(topic, typ, notes, keys, authors, source_name="", source_url="",
         return got, bad
 
     d = None
+    prompt = build_prompt(topic, typ, source_name, source_url, notes, sectors, countries)
+    if gate:
+        # 无人值守没有编辑会去核对 [VERIFY]，闸门也会把它当占位符拒掉；提前说清楚，
+        # 否则 SYSTEM 里「不确定就加 [VERIFY]」会让同一个选题每次都被拒（CI run 52938736969）。
+        prompt += ("\n\nThis draft is published without a human editor: do NOT use [VERIFY] "
+                   "or any other bracketed placeholder. If you are unsure of a figure, describe "
+                   "it qualitatively instead. Keep the title at 65 characters or fewer.")
+    feedback = ""
     for n in range(1, max(1, attempts) + 1):
         try:
-            cand = _deepseek_rest.complete_json(
-                SYSTEM, build_prompt(topic, typ, source_name, source_url, notes, sectors, countries))
+            cand = _deepseek_rest.complete_json(SYSTEM, prompt + feedback)
         except Exception as e:
             # 不再截断：截断曾把「推理模型吃光 max_tokens -> 空返回」伪装成看不懂的 JSON 错误。
             print("  attempt %d/%d: DeepSeek error: %s: %s" % (n, attempts, type(e).__name__, e))
@@ -179,6 +186,9 @@ def draft_one(topic, typ, notes, keys, authors, source_name="", source_url="",
             reasons = quality_gate(cand, typ, rs)
             if reasons:
                 print("  attempt %d/%d: rejected by quality gate: %s" % (n, attempts, "; ".join(reasons)))
+                # 把被拒原因交还给模型：同一个 prompt 原样重试，结果往往一模一样。
+                feedback = ("\n\nYour previous draft was rejected for: %s. Fix exactly these "
+                            "problems in this new draft." % "; ".join(reasons))
                 continue
         d = cand
         break

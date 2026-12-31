@@ -32,3 +32,20 @@ reskilling | The mid-career pivot: moving from an exposed desk job to an AI-adja
 reskilling | What to learn if your role is highly AI-exposed — a practical map
 reskilling | Customer support in the AI era: from ticket-closer to escalation expert
 reskilling | Designers and AI: shifting from production to direction and judgement
+# —— 2026-12-31 追加（全球读者，不针对单一国家）——
+augmentation | Pharmacists and AI: more time for patients, less for paperwork
+augmentation | Engineers and AI design tools: faster drafts, same responsibility
+augmentation | How financial advisers use AI without handing over the advice
+augmentation | Journalists and AI: what newsrooms automate and what they protect
+new-roles | AI trainers and evaluators: the people teaching models to do real work
+new-roles | Data centre jobs: the skilled work behind the AI build-out
+new-roles | AI product managers: what the role involves and who gets hired
+new-roles | The rise of the AI operations specialist in everyday businesses
+hiring | Why electricians and HVAC technicians are in demand in the AI era
+hiring | Cybersecurity hiring in the age of AI-powered attacks
+hiring | Which skills make job candidates stand out when everyone uses AI
+hiring | Why companies are rehiring people to check and supervise AI output
+reskilling | Older workers and AI: how to retrain after 50 without starting over
+reskilling | From retail floor to new careers: realistic AI-era paths for shop staff
+reskilling | Short courses versus degrees: what actually helps you adapt to AI
+reskilling | Office administrators in the AI era: from scheduling to coordination
