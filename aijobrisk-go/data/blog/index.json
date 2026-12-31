@@ -1,6 +1,43 @@
 {
   "posts": [
     {
+      "slug": "pharmacists-and-ai-more-time-for-patients-less-for-paperwork",
+      "title": "Pharmacists and AI: more time for patients, less for paperwork",
+      "dek": "Generative AI stands to take over much of the clerical load in pharmacy work, leaving the judgment-heavy parts — and the patient conversations — to humans.",
+      "type": "post",
+      "published_at": "2027-01-14",
+      "updated_at": "2027-01-14",
+      "featured": false,
+      "author": "editorial",
+      "hero_image": "/static/blog/pharmacists-and-ai-more-time-for-patients-less-for-paperwork.svg",
+      "hero_alt": "Pharmacists and AI: more time for patients, less for paperwork",
+      "hero_credit": "",
+      "tags": [
+        "augmentation",
+        "reskilling",
+        "research"
+      ],
+      "related_slugs": [
+        "pharmacist",
+        "pharmacy-technician",
+        "registered-nurse",
+        "general-practitioner"
+      ],
+      "related_sectors": [
+        "health",
+        "retail"
+      ],
+      "related_countries": [
+        "UK",
+        "US",
+        "AU",
+        "CA"
+      ],
+      "reading_min": 5,
+      "word_count": 903,
+      "toc": "<div class=\"toc\">\n<ul>\n<li><a href=\"#the-paperwork-problem-in-pharmacy\">The paperwork problem in pharmacy</a></li>\n<li><a href=\"#what-the-tools-actually-do\">What the tools actually do</a><ul>\n<li><a href=\"#where-the-line-sits\">Where the line sits</a></li>\n</ul>\n</li>\n<li><a href=\"#why-this-is-a-task-story-not-a-jobs-story\">Why this is a task story, not a jobs story</a><ul>\n<li><a href=\"#the-exposed-half-of-the-role\">The exposed half of the role</a></li>\n<li><a href=\"#the-protected-core\">The protected core</a></li>\n</ul>\n</li>\n<li><a href=\"#what-this-looks-like-in-practice\">What this looks like in practice</a></li>\n<li><a href=\"#takeaway\">Takeaway</a></li>\n</ul>\n</div>\n"
+    },
+    {
       "slug": "the-ai-skills-employers-are-paying-up-for-right-now",
       "title": "The AI skills employers are paying up for right now",
       "dek": "Demand is shifting from novelty prompting to measurable, workflow-ready AI competence — and it is reshaping which occupations see their tasks augmented versus automated.",
