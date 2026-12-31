@@ -67,7 +67,7 @@ var sourceInfo = map[string]SourceRow{
 	"IS": {"Statistics Iceland", "ÍSTARF95 (ISCO-88) → ISCO-08", "A", true},
 	"IT": {"the National Institute of Statistics (ISTAT)", "ISCO-08 (CP)", "A", true},
 	"JP": {"the Statistics Bureau of Japan &amp; the Ministry of Health, Labour and Welfare (Basic Survey on Wage Structure)", "JSCO → ISCO-08", "A", true},
-	"KR": {"the Korea Employment Information Service (KEIS) WorkNet/KNOW &amp; Statistics Korea", "KECO → ISCO-08", "A", true},
+	"KR": {"the Korea Employment Information Service (KEIS) WorkNet/KNOW &amp; the Ministry of Data and Statistics (formerly Statistics Korea)", "KECO → ISCO-08", "A", true},
 	"MX": {"the National Institute of Statistics and Geography (INEGI), ENOE microdata", "SINCO → ISCO-08", "A", true},
 	"NL": {"Statistics Netherlands (CBS)", "ISCO-08 (BRC)", "A", true},
 	"NO": {"Statistics Norway (SSB)", "STYRK-08 (ISCO-08)", "A", true},
@@ -95,5 +95,5 @@ var sourceInfo = map[string]SourceRow{
 	"ID": {"BPS-Statistics Indonesia (Sakernas)", "ISCO-08", "C", false},
 	"MY": {"Malaysia's Department of Statistics (DOSM) Labour Force Survey", "ISCO-08", "C", false},
 	"TH": {"Thailand's National Statistical Office (NSO) Labour Force Survey", "ISCO-08", "C", false},
-	"VN": {"Vietnam's General Statistics Office (GSO) Labour Force Survey", "ISCO-08", "C", false},
+	"VN": {"Vietnam's National Statistics Office (NSO) Labour Force Survey", "ISCO-08", "C", false},
 }
